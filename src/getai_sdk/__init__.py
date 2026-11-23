@@ -6,4 +6,13 @@ from getai_sdk._errors import GetaiError
 
 __version__ = version("getai-sdk")
 
-__all__ = ["GetaiClient", "GetaiError", "__version__"]
+# Public SDK members
+__all__ = [
+    "AgentIdentity",
+    "AgentKey",
+    "GetaiClient",
+    "GetaiError",
+    "VocRequiredError",
+    "__version__",
+    "lookup",
+]
