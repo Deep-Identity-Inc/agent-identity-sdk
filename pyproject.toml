@@ -1,0 +1,48 @@
+[project]
+name = "getai-sdk"
+version = "0.1.0"
+description = "deepidv getai.id agent identity sdk"
+readme = "README.md"
+authors = [{ name = "deepidv", email = "luka@deepidv.com" }]
+requires-python = ">=3.10"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.12.22,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "getai_sdk"
+
+[dependency-groups]
+dev = ["ruff>=0.17.6"]
+
+#
+# Defined CLI commands through package scripts
+#
+
+[project.scripts]
+getai = "getai_sdk.cli:main"
+
+#
+# Ruff linting config
+#
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "W",   # pycodestyle
+    "F",   # pyflakes: unused imports, undefined names
+    "I",   # import sorting (replaces isort)
+    "UP",  # pyupgrade: modern syntax for your Python floor
+    "B",   # bugbear: likely bugs
+    "SIM", # simplifications
+    "RUF", # ruff's own rules
+]
+
+[tool.ruff.format]
+quote-style = "double"
