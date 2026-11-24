@@ -31,6 +31,17 @@ dev = [
 ]
 
 #
+# Testing configuration
+#
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+log_cli = true
+log_cli_level = "INFO"
+
+#
 # Defined CLI commands through package scripts
 #
 
