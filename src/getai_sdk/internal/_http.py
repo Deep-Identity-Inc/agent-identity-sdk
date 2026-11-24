@@ -18,13 +18,16 @@ import uuid
 from collections.abc import Generator
 from datetime import timezone
 from importlib.metadata import PackageNotFoundError, version
-from typing import Any, Literal, Protocol, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeVar, cast, overload
 from urllib.parse import urlparse
 
 import anyio
 import httpx
 
 from .._errors import GetaiError
+
+if TYPE_CHECKING:
+    from ._operation import Operation
 
 DEFAULT_BASE_URL = "https://api.deepidv.com/v1"
 DEFAULT_TIMEOUT = 30.0
@@ -138,8 +141,15 @@ class _HttpCore:
     def _url(self, path: str) -> str:
         return f"{self._base_url}/{path.lstrip('/')}"
 
-    def _build_headers(self, idempotency_key: str | None) -> dict[str, str]:
+    def _build_headers(
+        self, idempotency_key: str | None, extra: dict[str, str] | None = None
+    ) -> dict[str, str]:
         headers = dict(self._headers)
+
+        # Extra headers override the client defaults but never the idempotency key,
+        # which the caller controls through the ``idempotency_key`` flag.
+        if extra:
+            headers.update(extra)
 
         if idempotency_key is not None:
             headers["Idempotency-Key"] = idempotency_key
@@ -288,6 +298,7 @@ class HttpClient(_HttpCore):
         model: type[T],
         json: Any = None,
         params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
         idempotency_key: bool = False,
     ) -> T: ...
 
@@ -300,6 +311,7 @@ class HttpClient(_HttpCore):
         model: None = None,
         json: Any = None,
         params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
         idempotency_key: bool = False,
     ) -> httpx.Response: ...
 
@@ -311,18 +323,19 @@ class HttpClient(_HttpCore):
         model: type[T] | None = None,
         json: Any = None,
         params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
         idempotency_key: bool = False,
     ) -> T | httpx.Response:
         url = self._url(path)
         key = self._new_idempotency_key(idempotency_key)
-        headers = self._build_headers(key)
+        merged_headers = self._build_headers(key, headers)
 
         attempt = 0
 
         while True:
             try:
                 response = self._client.request(
-                    method, url, json=json, params=params, headers=headers
+                    method, url, json=json, params=params, headers=merged_headers
                 )
             except httpx.TransportError as err:
                 if not self._should_retry_error(method, key, attempt):
@@ -340,6 +353,92 @@ class HttpClient(_HttpCore):
             response.close()
             time.sleep(delay)
             attempt += 1
+
+    def run(self, operation: Operation[T]) -> T:
+        """Execute a pure ``Operation`` and return its parsed model."""
+        return self.request(
+            operation.method,
+            operation.path,
+            model=operation.model,
+            json=operation.json,
+            params=operation.params,
+            headers=operation.headers,
+            idempotency_key=operation.idempotency_key,
+        )
+
+    @overload
+    def get(
+        self,
+        path: str,
+        *,
+        model: type[T],
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> T: ...
+
+    @overload
+    def get(
+        self,
+        path: str,
+        *,
+        model: None = None,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> httpx.Response: ...
+
+    def get(
+        self,
+        path: str,
+        *,
+        model: type[T] | None = None,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> T | httpx.Response:
+        return self.request("GET", path, model=model, params=params, headers=headers)
+
+    @overload
+    def post(
+        self,
+        path: str,
+        *,
+        model: type[T],
+        json: Any = None,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        idempotency_key: bool = False,
+    ) -> T: ...
+
+    @overload
+    def post(
+        self,
+        path: str,
+        *,
+        model: None = None,
+        json: Any = None,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        idempotency_key: bool = False,
+    ) -> httpx.Response: ...
+
+    def post(
+        self,
+        path: str,
+        *,
+        model: type[T] | None = None,
+        json: Any = None,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        idempotency_key: bool = False,
+    ) -> T | httpx.Response:
+        return self.request(
+            "POST",
+            path,
+            model=model,
+            json=json,
+            params=params,
+            headers=headers,
+            idempotency_key=idempotency_key,
+        )
 
     def close(self) -> None:
         self._client.close()
@@ -375,6 +474,7 @@ class AsyncHttpClient(_HttpCore):
         model: type[T],
         json: Any = None,
         params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
         idempotency_key: bool = False,
     ) -> T: ...
 
@@ -387,6 +487,7 @@ class AsyncHttpClient(_HttpCore):
         model: None = None,
         json: Any = None,
         params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
         idempotency_key: bool = False,
     ) -> httpx.Response: ...
 
@@ -398,18 +499,19 @@ class AsyncHttpClient(_HttpCore):
         model: type[T] | None = None,
         json: Any = None,
         params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
         idempotency_key: bool = False,
     ) -> T | httpx.Response:
         url = self._url(path)
         key = self._new_idempotency_key(idempotency_key)
-        headers = self._build_headers(key)
+        merged_headers = self._build_headers(key, headers)
 
         attempt = 0
 
         while True:
             try:
                 response = await self._client.request(
-                    method, url, json=json, params=params, headers=headers
+                    method, url, json=json, params=params, headers=merged_headers
                 )
             except httpx.TransportError as err:
                 if not self._should_retry_error(method, key, attempt):
@@ -427,6 +529,92 @@ class AsyncHttpClient(_HttpCore):
             await response.aclose()
             await anyio.sleep(delay)
             attempt += 1
+
+    async def run(self, operation: Operation[T]) -> T:
+        """Execute a pure ``Operation`` and return its parsed model."""
+        return await self.request(
+            operation.method,
+            operation.path,
+            model=operation.model,
+            json=operation.json,
+            params=operation.params,
+            headers=operation.headers,
+            idempotency_key=operation.idempotency_key,
+        )
+
+    @overload
+    async def get(
+        self,
+        path: str,
+        *,
+        model: type[T],
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> T: ...
+
+    @overload
+    async def get(
+        self,
+        path: str,
+        *,
+        model: None = None,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> httpx.Response: ...
+
+    async def get(
+        self,
+        path: str,
+        *,
+        model: type[T] | None = None,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> T | httpx.Response:
+        return await self.request("GET", path, model=model, params=params, headers=headers)
+
+    @overload
+    async def post(
+        self,
+        path: str,
+        *,
+        model: type[T],
+        json: Any = None,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        idempotency_key: bool = False,
+    ) -> T: ...
+
+    @overload
+    async def post(
+        self,
+        path: str,
+        *,
+        model: None = None,
+        json: Any = None,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        idempotency_key: bool = False,
+    ) -> httpx.Response: ...
+
+    async def post(
+        self,
+        path: str,
+        *,
+        model: type[T] | None = None,
+        json: Any = None,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        idempotency_key: bool = False,
+    ) -> T | httpx.Response:
+        return await self.request(
+            "POST",
+            path,
+            model=model,
+            json=json,
+            params=params,
+            headers=headers,
+            idempotency_key=idempotency_key,
+        )
 
     async def aclose(self) -> None:
         await self._client.aclose()

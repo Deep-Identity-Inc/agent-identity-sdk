@@ -10,18 +10,40 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Generic
+from urllib.parse import quote
 
+from .._errors import GetaiError
 from ._http import HttpMethodType, T
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Operation(Generic[T]):
     method: HttpMethodType
     path: str
-    model: type[T] | None
+    model: type[T]
     json: Any = None
     params: dict[str, Any] | None = None
+    headers: dict[str, str] | None = None  # extra headers, merged over the client's defaults
     idempotency_key: bool = False
+
+
+def build_path(*segments: str) -> str:
+    """
+    Join path segments into a request path, URL-quoting each one so an identifier
+    can never change the route (``build_path("agents", asid, "keys")``).
+
+    Empty segments and ``.`` / ``..`` are refused: they would silently hit a
+    different route (``/agents/`` is the list route, ``..`` climbs out of one).
+    """
+    parts: list[str] = []
+
+    for segment in segments:
+        if not segment or segment in (".", ".."):
+            raise GetaiError(f"Invalid path segment: {segment!r}")
+
+        parts.append(quote(segment, safe=""))
+
+    return "/" + "/".join(parts)
 
 
 # Input validation shared by every caller (registry rules from the requirements).
