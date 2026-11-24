@@ -24,7 +24,7 @@ from urllib.parse import urlparse
 import anyio
 import httpx
 
-from .._errors import GetaiError
+from .._errors import GetaiError, TransportError, error_from_response
 
 if TYPE_CHECKING:
     from ._operation import Operation
@@ -64,17 +64,6 @@ class SupportsFromDict(Protocol):
 
 
 T = TypeVar("T", bound=SupportsFromDict)
-
-
-class HttpStatusError(GetaiError):
-    """The server answered with a non-2xx status. Carries the details for error mapping."""
-
-    def __init__(self, status: int, message: str, *, code: str | None = None, body: Any = None):
-        super().__init__(f"HTTP {status}: {message}")
-
-        self.status = status
-        self.code = code
-        self.body = body
 
 
 def _sdk_version() -> str:
@@ -235,7 +224,13 @@ class _HttpCore:
         elif isinstance(body, str) and body:
             message = body[:200]
 
-        raise HttpStatusError(response.status_code, message, code=code, body=body)
+        raise error_from_response(
+            response.status_code,
+            message,
+            code=code,
+            body=body,
+            retry_after=_HttpCore._parse_retry_after(response),
+        )
 
     @classmethod
     def _parse_model(cls, response: httpx.Response, model: type[T]) -> T:
@@ -244,21 +239,21 @@ class _HttpCore:
         try:
             data = response.json()
         except ValueError as err:
-            raise GetaiError(f"Response for {model.__name__} was not valid JSON") from err
+            raise TransportError(f"Response for {model.__name__} was not valid JSON") from err
 
         if not isinstance(data, dict):
-            raise GetaiError(f"Response for {model.__name__} was not a JSON object")
+            raise TransportError(f"Response for {model.__name__} was not a JSON object")
 
         try:
             return cast("T", model.from_dict(data))
         except (KeyError, TypeError, ValueError) as err:
-            raise GetaiError(
+            raise TransportError(
                 f"Response did not match {model.__name__}: {type(err).__name__}: {err}"
             ) from err
 
     @staticmethod
-    def _transport_error(method: str, url: str, err: httpx.TransportError) -> GetaiError:
-        return GetaiError(f"{method} {url} failed: {type(err).__name__}: {err}")
+    def _transport_error(method: str, url: str, err: httpx.TransportError) -> TransportError:
+        return TransportError(f"{method} {url} failed: {type(err).__name__}: {err}")
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(base_url={self._base_url!r}, auth={self._auth!r})"
@@ -270,8 +265,8 @@ class HttpClient(_HttpCore):
     api server via httpx.
 
     Without ``model``, ``request`` returns the final ``httpx.Response`` whatever its
-    status. With ``model``, it raises ``HttpStatusError`` on a non-2xx status and
-    otherwise returns ``model.from_dict(body)``. Either way it raises ``GetaiError``
+    status. With ``model``, it raises an ``APIError`` subclass on a non-2xx status and
+    otherwise returns ``model.from_dict(body)``. Either way it raises ``TransportError``
     when the request could not be completed at all (transport failure after the
     retries are used up).
     """
