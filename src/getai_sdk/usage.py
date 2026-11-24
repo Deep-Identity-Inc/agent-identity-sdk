@@ -1,3 +1,4 @@
+"""
 from getai_sdk import (
     AgentKey,  # an AI agent's key pair, held locally
     GetaiClient,  # management, using the organization API key
@@ -33,3 +34,4 @@ keys = client.keys.list(agent.asid)
 client.keys.revoke(agent.asid, kid="...", reason="rotated")
 
 voc = client.operator.voc()  # read-only: satisfied, reason, checked_at
+"""
