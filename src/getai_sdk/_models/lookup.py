@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from .agents import AgentStatus
+
 
 @dataclass(frozen=True)
 class RecordKey:
@@ -17,11 +19,11 @@ class RecordKey:
     revoked_at: datetime | None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class AgentRecord:
     asid: str
     kind: str  # key | oauth_client
-    status: str
+    status: AgentStatus
     status_changed_at: datetime | None
     verified: bool
     verified_at: datetime | None

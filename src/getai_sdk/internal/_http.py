@@ -5,8 +5,9 @@ Internal http clients for every request the SDK makes to the deepidv open api.
 (``_HttpCore``) that owns URL building, headers, the retry policy and backoff.
 The two subclasses only differ in the httpx client they wrap and how they sleep.
 
-Authentication is pluggable: any ``httpx.Auth`` can be passed in. ``ApiKeyAuth``
-is the default and sends the organization API key in the ``x-api-key`` header.
+Authentication is pluggable: any ``httpx.Auth`` can be passed in (``ApiKeyAuth`` sends
+the organization API key in the ``x-api-key`` header), or none at all for public
+endpoints such as the lookup.
 """
 
 from __future__ import annotations
@@ -97,7 +98,7 @@ class _HttpCore:
     def __init__(
         self,
         *,
-        auth: httpx.Auth,
+        auth: httpx.Auth | None = None,
         base_url: str = DEFAULT_BASE_URL,
         timeout: float = DEFAULT_TIMEOUT,
         max_retries: int = DEFAULT_MAX_RETRIES,
@@ -274,7 +275,7 @@ class HttpClient(_HttpCore):
     def __init__(
         self,
         *,
-        auth: httpx.Auth,
+        auth: httpx.Auth | None = None,
         base_url: str = DEFAULT_BASE_URL,
         timeout: float = DEFAULT_TIMEOUT,
         max_retries: int = DEFAULT_MAX_RETRIES,
@@ -451,7 +452,7 @@ class AsyncHttpClient(_HttpCore):
     def __init__(
         self,
         *,
-        auth: httpx.Auth,
+        auth: httpx.Auth | None = None,
         base_url: str = DEFAULT_BASE_URL,
         timeout: float = DEFAULT_TIMEOUT,
         max_retries: int = DEFAULT_MAX_RETRIES,

@@ -11,6 +11,7 @@ Every error the SDK raises. ``except GetaiError`` catches all of them.
         │   ├── OperatorSuspendedError
         │   └── VocRequiredError # .reason
         ├── NotFoundError
+        ├── ConflictError
         └── RateLimitError       # .retry_after
 
 Messages never contain headers or the request body, so credentials can't leak
@@ -93,6 +94,10 @@ class NotFoundError(APIError):
     """The resource doesn't exist in the organization (404)."""
 
 
+class ConflictError(APIError):
+    """The request conflicts with the current state (409), e.g. a key limit or a duplicate key."""
+
+
 class RateLimitError(APIError):
     """Too many requests (429). ``retry_after`` is in seconds, if the server said."""
 
@@ -102,12 +107,24 @@ class RateLimitError(APIError):
         self.retry_after = retry_after
 
 
-# Server error code -> class. PROVISIONAL: the operator routes don't exist yet, so these
-# names are our best guess and must be confirmed against the server (requirements 7).
+# Server error code -> class: every code of the registry (shared-deps `RegistryErrorCode`).
+# Codes win over the status because several share one (voc_required and key_limit are 409).
 _CODE_TO_ERROR: dict[str, type[APIError]] = {
+    "forbidden": PermissionDeniedError,
     "not_entitled": NotEntitledError,
     "operator_suspended": OperatorSuspendedError,
     "voc_required": VocRequiredError,
+    "invalid_input": InvalidInputError,
+    "invalid_jwk": InvalidInputError,
+    "private_key_material": InvalidInputError,
+    "expiry_out_of_range": InvalidInputError,
+    "agent_not_found": NotFoundError,
+    "key_not_found": NotFoundError,
+    "key_limit": ConflictError,
+    "key_exists": ConflictError,
+    "agent_not_active": ConflictError,
+    "conflict": ConflictError,
+    # asid_collision (503) is a server-side failure: a plain APIError carrying the code.
 }
 
 _STATUS_TO_ERROR: dict[int, type[APIError]] = {
@@ -115,6 +132,7 @@ _STATUS_TO_ERROR: dict[int, type[APIError]] = {
     401: AuthenticationError,
     403: PermissionDeniedError,
     404: NotFoundError,
+    409: ConflictError,
     422: InvalidInputError,
     429: RateLimitError,
 }

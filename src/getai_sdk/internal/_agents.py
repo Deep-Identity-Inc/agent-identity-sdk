@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from .._data_models import Agent, SelfAsserted
+from .._models import Agent, SelfAsserted
 
 
 class AgentsCore:
