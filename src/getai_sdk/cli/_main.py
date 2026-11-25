@@ -1,14 +1,7 @@
-import argparse
+from .commands import build_parser
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="getai")
-    sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("register", help="Register an AI agent")
+    args = build_parser().parse_args()
 
-    args = parser.parse_args()
-
-    if args.command == "register":
-        print("agent registration")
-
-    return 0
+    return args.handler(args)

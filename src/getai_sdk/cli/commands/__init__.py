@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import argparse
 
+from . import lookup
+
 
 def build_parser() -> argparse.ArgumentParser:
     """Assemble the ``getai`` parser from every command module's ``register`` function."""
-    raise NotImplementedError
+    parser = argparse.ArgumentParser(prog="getai")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    # DOCS: Command registrations
+    lookup.register(subparsers)
+
+    return parser
