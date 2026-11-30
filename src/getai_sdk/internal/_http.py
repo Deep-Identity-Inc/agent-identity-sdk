@@ -30,7 +30,8 @@ from .._errors import GetaiError, TransportError, error_from_response
 if TYPE_CHECKING:
     from ._operation import Operation
 
-DEFAULT_BASE_URL = "https://api.deepidv.com/v1"
+# DEFAULT_BASE_URL = "https://api.deepidv.com/v1"
+DEFAULT_BASE_URL = "https://REDACTED-API-GATEWAY-HOST/dev/v1"  # dev resource
 DEFAULT_TIMEOUT = 30.0
 DEFAULT_MAX_RETRIES = 2
 

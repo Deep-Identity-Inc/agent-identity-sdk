@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import lookup
+from . import auth, lookup
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -14,5 +14,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     # DOCS: Command registrations
     lookup.register(subparsers)
+    auth.register(subparsers)
 
     return parser
