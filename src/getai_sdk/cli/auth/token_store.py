@@ -133,9 +133,7 @@ def load() -> Credentials | None:
 
 def save(credentials: Credentials) -> None:
     """Atomically replace the credentials file. The new file is created ``0600``."""
-    directory = config_dir()
-
-    _ensure_dir(directory)
+    directory = ensure_config_dir()
 
     payload = json.dumps(credentials.to_dict()).encode("utf-8")
 
@@ -167,5 +165,10 @@ def delete() -> bool:
     return True
 
 
-def _ensure_dir(directory: Path) -> None:
+def ensure_config_dir() -> Path:
+    """Create the config directory (``0700``) if missing and return it."""
+    directory = config_dir()
+
     directory.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
+
+    return directory
