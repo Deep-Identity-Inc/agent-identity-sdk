@@ -38,7 +38,11 @@ class TokenResponse:
 
 
 def oauth_origin(api_base_url: str) -> str:
-    """``https://api.deepidv.com/v1`` -> ``https://api.deepidv.com``."""
+    """The url the ``/oauth/...`` paths hang off: the base url without its trailing ``/v1``.
+
+    ``https://api.deepidv.com/v1`` -> ``https://api.deepidv.com``. Any stage prefix before the
+    ``/v1`` is kept (``https://host/dev/v1`` -> ``https://host/dev``).
+    """
     parsed = urlparse(api_base_url)
 
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
@@ -48,7 +52,9 @@ def oauth_origin(api_base_url: str) -> str:
     if parsed.scheme != "https" and parsed.hostname not in _LOCAL_HOSTS:
         raise GetaiError("base_url must use https unless it points at localhost")
 
-    return f"{parsed.scheme}://{parsed.netloc}"
+    prefix = parsed.path.rstrip("/").removesuffix("/v1")
+
+    return f"{parsed.scheme}://{parsed.netloc}{prefix}"
 
 
 async def exchange_code(
