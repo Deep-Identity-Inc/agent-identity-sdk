@@ -60,7 +60,9 @@ async def login(base_url: str = DEFAULT_BASE_URL, oauth_url: str = DEFAULT_MCP_B
     role = f" ({result.role})" if result.role else ""
     ends = datetime.fromtimestamp(result.session_expires_at).strftime("%Y-%m-%d")
 
-    print(f"Logged in as {who}{role}. Session ends {ends}.")
+    organization = f" in organization {result.organization_id}" if result.organization_id else ""
+
+    print(f"Logged in as {who}{role}{organization}. Session ends {ends}.")
 
 
 async def logout() -> None:

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from ..._models import VocStatus
-from .._operation import Operation
+from .._operation import Operation, build_path
 
 
 def get_voc() -> Operation[VocStatus]:
-    """GET /overview (status part)."""
-    raise NotImplementedError
+    """GET /getai-operator/voc: the stored VOC status (no recomputation, so no reason)."""
+    return Operation(method="GET", path=build_path("getai-operator", "voc"), model=VocStatus)

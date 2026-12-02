@@ -26,7 +26,7 @@ class BearerTokenAuth(httpx.Auth):
         credentials = await self._session.current()
 
         # Tokens go only to the host that issued them, and never follow a redirect.
-        if request.url.host != httpx.URL(credentials.api_base_url).host:
+        if request.url.host != httpx.URL(credentials.oauth_url).host:
             raise GetaiError("Refusing to send the login token to a different host")
 
         request.headers["Authorization"] = f"Bearer {credentials.access_token}"

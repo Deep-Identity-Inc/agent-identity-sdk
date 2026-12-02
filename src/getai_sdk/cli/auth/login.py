@@ -42,6 +42,7 @@ _PAGE = (
 class LoginResult:
     username: str | None
     role: str | None
+    organization_id: str | None
     session_expires_at: int
 
 
@@ -123,6 +124,7 @@ async def login(
     return LoginResult(
         username=claims.get("preferred_username"),
         role=claims.get("role"),
+        organization_id=claims.get("organization_id"),
         session_expires_at=session_expires_at,
     )
 
