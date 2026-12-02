@@ -12,5 +12,5 @@ def update_agent(
     name: str | None = None,
     require_dpop: bool | None = None,
 ) -> Operation[Agent]:
-    """PATCH /agents/:asid."""
+    """PATCH /getai-agents/:asid."""
     raise NotImplementedError

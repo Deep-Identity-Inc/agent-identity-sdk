@@ -58,20 +58,21 @@ class LogoutResult:
 
 async def login(
     api_base_url: str,
+    oauth_url: str,
     *,
     announce: Callable[[str], None] = print,
     open_browser: Callable[[str], bool] = webbrowser.open,
     timeout: float = LOGIN_TIMEOUT_SECONDS,
 ) -> LoginResult:
     """Open the browser, listen on a loopback port, exchange the code, store the tokens."""
-    oauth_api.oauth_origin(api_base_url)
+    oauth_url = oauth_api.normalize_oauth_url(oauth_url)
 
     verifier = _random_urlsafe(32)
     state = _random_urlsafe(32)
     challenge = _b64url(hashlib.sha256(verifier.encode("ascii")).digest())
 
     async with _CallbackListener(state) as listener:
-        url = _authorize_url(api_base_url, listener.redirect_uri, state=state, challenge=challenge)
+        url = _authorize_url(oauth_url, listener.redirect_uri, state=state, challenge=challenge)
 
         if not await asyncio.to_thread(_safe_open, open_browser, url):
             announce(f"Could not open a browser. Open this URL to sign in:\n\n  {url}\n")
@@ -89,7 +90,7 @@ async def login(
         async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
             tokens = await oauth_api.exchange_code(
                 client,
-                api_base_url,
+                oauth_url,
                 code=code,
                 redirect_uri=listener.redirect_uri,
                 code_verifier=verifier,
@@ -105,6 +106,7 @@ async def login(
                     session_expires_at=session_expires_at,
                     client_id=oauth_api.CLIENT_ID,
                     api_base_url=api_base_url,
+                    oauth_url=oauth_url,
                 )
             )
 
@@ -113,7 +115,7 @@ async def login(
             if previous is not None:
                 with contextlib.suppress(GetaiError):
                     await oauth_api.revoke(
-                        client, previous.api_base_url, refresh_token=previous.refresh_token
+                        client, previous.oauth_url, refresh_token=previous.refresh_token
                     )
 
     claims = _unverified_claims(tokens.access_token)
@@ -125,7 +127,7 @@ async def login(
     )
 
 
-def _authorize_url(api_base_url: str, redirect_uri: str, *, state: str, challenge: str) -> str:
+def _authorize_url(oauth_url: str, redirect_uri: str, *, state: str, challenge: str) -> str:
     query = urlencode(
         {
             "response_type": "code",
@@ -137,7 +139,7 @@ def _authorize_url(api_base_url: str, redirect_uri: str, *, state: str, challeng
         }
     )
 
-    return f"{oauth_api.oauth_origin(api_base_url)}{oauth_api.AUTHORIZE_PATH}?{query}"
+    return f"{oauth_url}{oauth_api.AUTHORIZE_PATH}?{query}"
 
 
 def _safe_open(open_browser: Callable[[str], bool], url: str) -> bool:
@@ -279,7 +281,7 @@ async def logout() -> LogoutResult:
         try:
             async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
                 await oauth_api.revoke(
-                    client, credentials.api_base_url, refresh_token=credentials.refresh_token
+                    client, credentials.oauth_url, refresh_token=credentials.refresh_token
                 )
         except (GetaiError, httpx.HTTPError) as err:
             revoke_error = str(err) or type(err).__name__

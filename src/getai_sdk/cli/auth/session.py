@@ -78,7 +78,7 @@ class Session:
         async with httpx.AsyncClient(timeout=self._timeout, follow_redirects=False) as client:
             try:
                 tokens = await oauth_api.refresh(
-                    client, credentials.api_base_url, refresh_token=credentials.refresh_token
+                    client, credentials.oauth_url, refresh_token=credentials.refresh_token
                 )
             except AuthenticationError as err:
                 if err.code == oauth_api.INVALID_GRANT:
@@ -96,6 +96,7 @@ class Session:
             session_expires_at=credentials.session_expires_at,
             client_id=credentials.client_id,
             api_base_url=credentials.api_base_url,
+            oauth_url=credentials.oauth_url,
         )
 
         # Saved before the caller can use either token.

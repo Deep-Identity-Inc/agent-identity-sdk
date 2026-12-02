@@ -40,6 +40,7 @@ class Credentials:
     session_expires_at: int
     client_id: str
     api_base_url: str
+    oauth_url: str
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Credentials:
@@ -50,6 +51,7 @@ class Credentials:
             session_expires_at=_require(data, "session_expires_at", int),
             client_id=_require(data, "client_id", str),
             api_base_url=_require(data, "api_base_url", str),
+            oauth_url=_require(data, "oauth_url", str),
         )
 
     def to_dict(self) -> dict[str, Any]:

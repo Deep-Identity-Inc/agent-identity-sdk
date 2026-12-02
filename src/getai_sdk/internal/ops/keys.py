@@ -16,15 +16,15 @@ def add_key(
     expires_at: datetime | None = None,
     label: str | None = None,
 ) -> Operation[Key]:
-    """POST /agents/:asid/keys. Rejects anything that carries private key material."""
+    """POST /getai-agents/:asid/keys. Rejects anything that carries private key material."""
     raise NotImplementedError
 
 
 def list_keys(asid: str) -> Operation[KeyList]:
-    """GET /agents/:asid/keys."""
+    """GET /getai-agents/:asid/keys."""
     raise NotImplementedError
 
 
 def revoke_key(asid: str, kid: str, *, reason: str | None = None) -> Operation[Key]:
-    """POST /agents/:asid/keys/:kid/revoke."""
+    """POST /getai-agents/:asid/keys/:kid/revoke."""
     raise NotImplementedError

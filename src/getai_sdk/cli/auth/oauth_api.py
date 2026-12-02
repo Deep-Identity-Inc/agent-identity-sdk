@@ -1,8 +1,8 @@
 """
 The three OAuth calls the CLI makes to open-api: authorization code exchange, refresh and revoke.
 
-The OAuth endpoints live at the host root (``/oauth/token``), not under the SDK's ``/v1`` base
-url, so every call goes to the origin derived from the base url. These calls deliberately do
+The OAuth endpoints are served by the MCP gateway, not the API-key API, so every call goes to
+the separately configured ``oauth_url``. These calls deliberately do
 not use ``AsyncHttpClient``: its retry policy must never replay a one-time refresh token.
 
 Errors carry the server's ``error_description`` only. No token, code or verifier is ever put
@@ -37,29 +37,28 @@ class TokenResponse:
     expires_in: int
 
 
-def oauth_origin(api_base_url: str) -> str:
-    """The url the ``/oauth/...`` paths hang off: the base url without its trailing ``/v1``.
+def normalize_oauth_url(oauth_url: str) -> str:
+    """Validate the OAuth server url and drop a trailing slash.
 
-    ``https://api.deepidv.com/v1`` -> ``https://api.deepidv.com``. Any stage prefix before the
-    ``/v1`` is kept (``https://host/dev/v1`` -> ``https://host/dev``).
+    OAuth is served by the MCP gateway (``mcp.deepidv.com``), a different host from the
+    API-key API, so it is configured on its own and never derived from the API base url.
+    A stage prefix (``https://host/dev``) is kept as given.
     """
-    parsed = urlparse(api_base_url)
+    parsed = urlparse(oauth_url)
 
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise GetaiError(f"Invalid base_url: {api_base_url!r}")
+        raise GetaiError(f"Invalid oauth_url: {oauth_url!r}")
 
     # Tokens must never travel over plain http to a remote host.
     if parsed.scheme != "https" and parsed.hostname not in _LOCAL_HOSTS:
-        raise GetaiError("base_url must use https unless it points at localhost")
+        raise GetaiError("oauth_url must use https unless it points at localhost")
 
-    prefix = parsed.path.rstrip("/").removesuffix("/v1")
-
-    return f"{parsed.scheme}://{parsed.netloc}{prefix}"
+    return oauth_url.rstrip("/")
 
 
 async def exchange_code(
     client: httpx.AsyncClient,
-    api_base_url: str,
+    oauth_url: str,
     *,
     code: str,
     redirect_uri: str,
@@ -67,7 +66,7 @@ async def exchange_code(
 ) -> TokenResponse:
     return await _post_token(
         client,
-        api_base_url,
+        oauth_url,
         {
             "grant_type": "authorization_code",
             "code": code,
@@ -79,19 +78,19 @@ async def exchange_code(
 
 
 async def refresh(
-    client: httpx.AsyncClient, api_base_url: str, *, refresh_token: str
+    client: httpx.AsyncClient, oauth_url: str, *, refresh_token: str
 ) -> TokenResponse:
     return await _post_token(
         client,
-        api_base_url,
+        oauth_url,
         {"grant_type": "refresh_token", "refresh_token": refresh_token, "client_id": CLIENT_ID},
     )
 
 
-async def revoke(client: httpx.AsyncClient, api_base_url: str, *, refresh_token: str) -> None:
+async def revoke(client: httpx.AsyncClient, oauth_url: str, *, refresh_token: str) -> None:
     """End the session server-side. Raises on any failure; the caller decides if it matters."""
     response = await _post(
-        client, api_base_url, REVOKE_PATH, {"token": refresh_token, "client_id": CLIENT_ID}
+        client, oauth_url, REVOKE_PATH, {"token": refresh_token, "client_id": CLIENT_ID}
     )
 
     if not response.is_success:
@@ -99,9 +98,9 @@ async def revoke(client: httpx.AsyncClient, api_base_url: str, *, refresh_token:
 
 
 async def _post_token(
-    client: httpx.AsyncClient, api_base_url: str, form: dict[str, str]
+    client: httpx.AsyncClient, oauth_url: str, form: dict[str, str]
 ) -> TokenResponse:
-    response = await _post(client, api_base_url, TOKEN_PATH, form)
+    response = await _post(client, oauth_url, TOKEN_PATH, form)
 
     if not response.is_success:
         raise _error(response)
@@ -128,9 +127,9 @@ def _str(body: dict[str, Any], key: str) -> str:
 
 
 async def _post(
-    client: httpx.AsyncClient, api_base_url: str, path: str, form: dict[str, str]
+    client: httpx.AsyncClient, oauth_url: str, path: str, form: dict[str, str]
 ) -> httpx.Response:
-    url = oauth_origin(api_base_url) + path
+    url = normalize_oauth_url(oauth_url) + path
 
     try:
         return await client.post(url, data=form, headers={"Accept": "application/json"})

@@ -6,7 +6,7 @@ import argparse
 from datetime import datetime
 
 from ..._errors import GetaiError
-from ...internal._http import DEFAULT_BASE_URL
+from ...internal._http import DEFAULT_BASE_URL, DEFAULT_MCP_BASE_URL
 from .._async import run_async
 from ..auth import login as auth_login
 
@@ -22,13 +22,19 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         help="API base url to log in against (default: %(default)s)",
     )
 
+    login_parser.add_argument(
+        "--oauth-url",
+        default=DEFAULT_MCP_BASE_URL,
+        help="OAuth server (the MCP gateway) to sign in at (default: %(default)s)",
+    )
+
     login_parser.set_defaults(handler=run_login)
     logout_parser.set_defaults(handler=run_logout)
 
 
 def run_login(args: argparse.Namespace) -> int:
     try:
-        run_async(login(args.base_url))
+        run_async(login(args.base_url, args.oauth_url))
     except GetaiError as err:
         print(err)
 
@@ -48,8 +54,8 @@ def run_logout(args: argparse.Namespace) -> int:
     return 0
 
 
-async def login(base_url: str = DEFAULT_BASE_URL) -> None:
-    result = await auth_login.login(base_url, announce=print)
+async def login(base_url: str = DEFAULT_BASE_URL, oauth_url: str = DEFAULT_MCP_BASE_URL) -> None:
+    result = await auth_login.login(base_url, oauth_url, announce=print)
     who = result.username or "your account"
     role = f" ({result.role})" if result.role else ""
     ends = datetime.fromtimestamp(result.session_expires_at).strftime("%Y-%m-%d")

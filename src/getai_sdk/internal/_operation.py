@@ -30,10 +30,10 @@ class Operation(Generic[T]):
 def build_path(*segments: str) -> str:
     """
     Join path segments into a request path, URL-quoting each one so an identifier
-    can never change the route (``build_path("agents", asid, "keys")``).
+    can never change the route (``build_path("getai-agents", asid, "keys")``).
 
     Empty segments and ``.`` / ``..`` are refused: they would silently hit a
-    different route (``/agents/`` is the list route, ``..`` climbs out of one).
+    different route (``/getai-agents/`` is the list route, ``..`` climbs out of one).
     """
     parts: list[str] = []
 

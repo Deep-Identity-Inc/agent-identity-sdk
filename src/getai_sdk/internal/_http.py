@@ -32,6 +32,8 @@ if TYPE_CHECKING:
 
 # DEFAULT_BASE_URL = "https://api.deepidv.com/v1"
 DEFAULT_BASE_URL = "https://REDACTED-API-GATEWAY-HOST/dev/v1"  # dev resource
+# DEFAULT_MCP_BASE_URL = "https://mcp.deepidv.com"
+DEFAULT_MCP_BASE_URL = "https://dev-mcp.deepidv.com"  # dev MCP URL
 DEFAULT_TIMEOUT = 30.0
 DEFAULT_MAX_RETRIES = 2
 

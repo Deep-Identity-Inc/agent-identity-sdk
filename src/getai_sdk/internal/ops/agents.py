@@ -12,32 +12,32 @@ def register_agent(
     description: str | None = None,
     self_asserted: dict[str, str] | None = None,
 ) -> Operation[Agent]:
-    """POST /agents. Needs an idempotency key."""
+    """POST /getai-agents. Needs an idempotency key."""
     raise NotImplementedError
 
 
 def get_agent(asid: str) -> Operation[Agent]:
-    """GET /agents/:asid."""
+    """GET /getai-agents/:asid."""
     raise NotImplementedError
 
 
 def list_agents_page(
     *, cursor: str | None = None, limit: int | None = None
 ) -> Operation[AgentPage]:
-    """GET /agents. One page; the flavor-specific loop follows ``next_cursor``."""
+    """GET /getai-agents. One page; the flavor-specific loop follows ``next_cursor``."""
     raise NotImplementedError
 
 
 def suspend_agent(asid: str, *, reason: str | None = None) -> Operation[Agent]:
-    """POST /agents/:asid/suspend."""
+    """POST /getai-agents/:asid/suspend."""
     raise NotImplementedError
 
 
 def resume_agent(asid: str) -> Operation[Agent]:
-    """POST /agents/:asid/resume."""
+    """POST /getai-agents/:asid/resume."""
     raise NotImplementedError
 
 
 def revoke_agent(asid: str, *, reason: str | None = None) -> Operation[Agent]:
-    """POST /agents/:asid/revoke."""
+    """POST /getai-agents/:asid/revoke."""
     raise NotImplementedError
