@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  # Lint once: it doesn't depend on the Python version or on the mcp extra.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --python 3.12
+      - run: uv run --no-sync ruff format --check src tests
+      - run: uv run --no-sync ruff check src tests
+
+  # The SDK has to work in three installs: without the mcp extra, with mcp 1.x (httpx) and with
+  # mcp 2.x (httpx2), on every supported Python.
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        mcp: ["none", "1", "2"]
+        exclude:
+          # mcp 2.x needs httpx2, which needs Python 3.11 or newer.
+          - python-version: "3.10"
+            mcp: "2"
+    name: python ${{ matrix.python-version }}, mcp ${{ matrix.mcp }}
+    env:
+      GETAI_MCP_VARIANT: ${{ matrix.mcp }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install without the mcp extra
+        if: matrix.mcp == 'none'
+        run: uv sync --python ${{ matrix.python-version }}
+
+      - name: Install with mcp 1.x
+        if: matrix.mcp == '1'
+        run: |
+          uv sync --python ${{ matrix.python-version }} --extra mcp
+          uv pip install "mcp>=1.24,<2"
+
+      - name: Install with mcp 2.x
+        if: matrix.mcp == '2'
+        run: |
+          uv sync --python ${{ matrix.python-version }} --extra mcp
+          uv pip install "mcp>=2,<3"
+
+      # Only the offline file: the other tests call the live API.
+      - run: uv run --no-sync pytest tests/test_mcp_extra.py
