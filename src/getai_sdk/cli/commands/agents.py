@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 
+from ..._models import AgentStatus
 from ..auth.client import authenticated_client
 from ..output.printer import print_result
 from ..output.prompts import confirm
@@ -116,13 +117,13 @@ async def show(asid: str, *, json_output: bool) -> int:
     return 0
 
 
-async def list_agents(status: str | None, limit: int | None, *, json_output: bool) -> int:
+async def list_agents(status: AgentStatus | None, limit: int | None, *, json_output: bool) -> int:
     page_size = None if limit is None else min(limit, MAX_PAGE_SIZE)
 
     async with authenticated_client() as client:
         agents = []
 
-        async for agent in client.agents.list(status=status, limit=page_size):  # type: ignore[arg-type]
+        async for agent in client.agents.list(status=status, limit=page_size):
             agents.append(agent)
 
             if limit is not None and len(agents) >= limit:

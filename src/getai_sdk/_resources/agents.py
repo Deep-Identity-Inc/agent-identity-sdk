@@ -26,8 +26,8 @@ class AgentList:
 
     def __init__(self, http: HttpClient, *, status: AgentStatus | None, limit: int | None):
         self._http = http
-        self._status = status
-        self._limit = limit
+        self._status: AgentStatus | None = status
+        self._limit: int | None = limit
 
     def pages(self) -> Iterator[AgentPage]:
         cursor: str | None = None
@@ -57,8 +57,8 @@ class AsyncAgentList:
 
     def __init__(self, http: AsyncHttpClient, *, status: AgentStatus | None, limit: int | None):
         self._http = http
-        self._status = status
-        self._limit = limit
+        self._status: AgentStatus | None = status
+        self._limit: int | None = limit
 
     async def pages(self) -> AsyncIterator[AgentPage]:
         cursor: str | None = None
