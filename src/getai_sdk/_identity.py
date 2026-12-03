@@ -25,7 +25,14 @@ from ._errors import (
     RateLimitError,
     TransportError,
 )
-from .internal._agent_auth import CLIENT_ASSERTION_TYPE, SCOPE, client_assertion, dpop_proof
+from .internal._agent_auth import (
+    ATTESTATION_HEADER,
+    CLIENT_ASSERTION_TYPE,
+    SCOPE,
+    attestation,
+    client_assertion,
+    dpop_proof,
+)
 from .internal._http import DEFAULT_MCP_BASE_URL, DEFAULT_TIMEOUT, _HttpCore
 
 AGENT_MCP_PATH = "/v1/agent-mcp"
@@ -222,9 +229,36 @@ class AgentIdentity:
             return _AgentAuth(self)
 
         if library == "httpx2":
-            return _httpx2_auth_class()(self)
+            return _httpx2_classes()[0](self)
 
         raise InvalidInputError('library must be "httpx" or "httpx2"', field="library")
+
+    @overload
+    def attestation_auth(self, library: Literal["httpx"] = "httpx") -> httpx.Auth: ...
+
+    @overload
+    def attestation_auth(self, library: Literal["httpx2"]) -> Any: ...
+
+    def attestation_auth(self, library: HttpLibrary = "httpx") -> Any:
+        """
+        An auth object that adds ``X-UAIIP-Attestation`` to every request of the client it goes
+        on, whatever the host: it is for calls to other parties' tools. It never carries the
+        access token. ``library`` is as for ``httpx_auth``.
+        """
+        if library == "httpx":
+            return _AttestationAuth(self)
+
+        if library == "httpx2":
+            return _httpx2_classes()[1](self)
+
+        raise InvalidInputError('library must be "httpx" or "httpx2"', field="library")
+
+    def attest(self, method: str, url: str, body: bytes = b"") -> str:
+        """
+        The ``X-UAIIP-Attestation`` header value for one request, for HTTP clients that
+        ``attestation_auth`` doesn't fit. ``url`` and ``body`` must be what is sent.
+        """
+        return attestation(self._key, self._asid, method, url, body)
 
     def mcp_session(self, url: str | None = None) -> AbstractAsyncContextManager[Any]:
         """
@@ -332,20 +366,59 @@ class _AgentAuth(_AgentAuthFlow, httpx.Auth):
     _library = httpx
 
 
+class _AttestationFlow:
+    """Signs each request for its own method, URL and body, and sends it on. No token, no I/O."""
+
+    requires_request_body = True
+
+    def __init__(self, identity: AgentIdentity):
+        self._identity = identity
+
+    def _sign(self, request: Any) -> None:
+        request.headers[ATTESTATION_HEADER] = self._identity.attest(
+            request.method, str(request.url), request.content
+        )
+
+    def sync_auth_flow(self, request: Any) -> Generator[Any, Any, None]:
+        request.read()  # a streamed body has to be known to be hashed
+
+        self._sign(request)
+
+        yield request
+
+    async def async_auth_flow(self, request: Any) -> AsyncGenerator[Any, Any]:
+        await request.aread()
+
+        self._sign(request)
+
+        yield request
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}(asid={self._identity.asid!r})"
+
+
+class _AttestationAuth(_AttestationFlow, httpx.Auth):
+    pass
+
+
 @lru_cache(maxsize=1)
-def _httpx2_auth_class() -> type:
+def _httpx2_classes() -> tuple[type, type]:
+    """The ``httpx2`` auth classes: (token auth, attestation auth), built on first use."""
     try:
         import httpx2
     except ImportError:
         raise ImportError(
-            'httpx_auth("httpx2") needs the httpx2 package, which mcp 2.x installs: '
+            'The "httpx2" auth needs the httpx2 package, which mcp 2.x installs: '
             'pip install "getai-sdk[mcp]"'
         ) from None
 
     class _AgentAuth2(_AgentAuthFlow, httpx2.Auth):
         _library = httpx2
 
-    return _AgentAuth2
+    class _AttestationAuth2(_AttestationFlow, httpx2.Auth):
+        pass
+
+    return _AgentAuth2, _AttestationAuth2
 
 
 def _transport_error(err: httpx.HTTPError) -> TransportError:

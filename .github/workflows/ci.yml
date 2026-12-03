@@ -53,4 +53,4 @@ jobs:
           uv pip install "mcp>=2,<3"
 
       # Only the offline file: the other tests call the live API.
-      - run: uv run --no-sync pytest tests/test_mcp_extra.py
+      - run: uv run --no-sync pytest tests/test_mcp_extra.py tests/test_attestation.py

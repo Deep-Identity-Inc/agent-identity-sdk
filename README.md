@@ -118,6 +118,32 @@ if record and record.status == "active":
 
 `async_lookup()` is the async version. It accepts both ASID kinds (`key` for operator-run agents and `oauth_client` for personal ones).
 
+## Proving who an AI agent is to other tools (`X-UAIIP-Attestation`)
+
+An AI agent signs each request it sends to someone else's tool with its own key. The signature covers the ASID, the time, the method and URL, and a hash of the body:
+
+```python
+async with httpx.AsyncClient(auth=identity.attestation_auth()) as http:
+    await http.post("https://tool.example/api", json={...})   # adds X-UAIIP-Attestation
+
+header = identity.attest("POST", url, body=b"...")           # for any other HTTP client
+```
+
+The tool provider checks it against the public lookup:
+
+```python
+from getai_sdk import AttestationError, verify_attestation
+
+try:
+    record = verify_attestation(
+        request.headers["X-UAIIP-Attestation"], method=request.method, url=url, body=body
+    )
+except AttestationError as err:
+    print(err.reason)     # for example "bad_signature", "stale", "not_active"
+```
+
+`attestation_auth()` never carries the access token, so it is safe to use with any host. The verifier does not remember used attestations: pass `seen=` to refuse replays inside the 60-second window.
+
 ## CLI
 
 ```bash
@@ -147,7 +173,7 @@ getai logout
 
 ## What isn't here
 
-Attestation (`X-UAIIP-Attestation`), starting a verification from the CLI (`getai verify`) and keychain storage for the login token are not part of version 1. Personal AI agent connections stay with the browser OAuth flow. The full requirements are in [`docs/requirements.md`](docs/requirements.md).
+Starting a verification from the CLI (`getai verify`) and keychain storage for the login token are not part of version 1. Personal AI agent connections stay with the browser OAuth flow. The full requirements are in [`docs/requirements.md`](docs/requirements.md).
 
 ## Development Setup
 

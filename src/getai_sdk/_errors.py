@@ -3,6 +3,7 @@ Every error the SDK raises. ``except GetaiError`` catches all of them.
 
     GetaiError
     ├── TransportError           # never got a usable response (network, timeout, bad body)
+    ├── AttestationError         # .reason; an X-UAIIP-Attestation header that doesn't verify
     └── APIError                 # the server answered non-2xx; .status, .code, .body
         ├── InvalidInputError    # .field; 400/422, and client-side validation (status None)
         ├── AuthenticationError
@@ -29,6 +30,19 @@ class GetaiError(Exception):
 
 class TransportError(GetaiError):
     """No usable response: a network failure, a timeout, or a body that isn't the expected shape."""
+
+
+class AttestationError(GetaiError):
+    """
+    An ``X-UAIIP-Attestation`` header that doesn't verify. ``reason`` is one of ``malformed``,
+    ``wrong_type``, ``unknown_asid``, ``not_active``, ``wrong_target``, ``body_mismatch``,
+    ``stale``, ``no_usable_key``, ``bad_signature`` or ``replayed``.
+    """
+
+    def __init__(self, message: str, *, reason: str):
+        super().__init__(message)
+
+        self.reason = reason
 
 
 class APIError(GetaiError):

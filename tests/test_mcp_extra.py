@@ -170,3 +170,33 @@ def test_httpx_auth_is_an_httpx_auth():
     import httpx
 
     assert isinstance(_identity().httpx_auth("httpx"), httpx.Auth)
+
+
+@only_mcp_2
+def test_httpx2_attestation_auth_signs_a_request():
+    import httpx2
+
+    from getai_sdk.internal._agent_auth import ATTESTATION_HEADER
+
+    seen: list[Any] = []
+
+    def handler(request: Any) -> Any:
+        seen.append(request)
+
+        return httpx2.Response(200)
+
+    identity = _identity()
+
+    with httpx2.Client(
+        transport=httpx2.MockTransport(handler), auth=identity.attestation_auth("httpx2")
+    ) as http:
+        http.post("https://tool.example/api", content=b"{}")
+
+    assert ATTESTATION_HEADER in seen[0].headers
+    assert "authorization" not in seen[0].headers
+
+
+@only_without_mcp
+def test_httpx2_attestation_auth_is_unavailable():
+    with pytest.raises(ImportError, match="httpx2"):
+        _identity().attestation_auth("httpx2")

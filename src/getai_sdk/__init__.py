@@ -2,9 +2,11 @@
 from importlib.metadata import version as _version
 
 from getai_sdk._agent_key import AgentKey
+from getai_sdk._attestation import async_verify_attestation, verify_attestation
 from getai_sdk._client import AsyncGetaiClient, GetaiClient
 from getai_sdk._errors import (
     APIError,
+    AttestationError,
     AuthenticationError,
     ConflictError,
     GetaiError,
@@ -43,6 +45,7 @@ __all__ = [
     "AgentRecord",
     "AgentStatus",
     "AsyncGetaiClient",
+    "AttestationError",
     "AuthenticationError",
     "ConflictError",
     "GetaiClient",
@@ -62,5 +65,7 @@ __all__ = [
     "VocStatus",
     "__version__",
     "async_lookup",
+    "async_verify_attestation",
     "lookup",
+    "verify_attestation",
 ]
