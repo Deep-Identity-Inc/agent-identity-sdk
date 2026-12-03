@@ -8,8 +8,11 @@ import threading
 import time
 import weakref
 from collections.abc import AsyncGenerator, Generator
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Any
+from functools import lru_cache
+from types import ModuleType
+from typing import Any, Literal, overload
 
 import httpx
 
@@ -30,6 +33,18 @@ AGENT_MCP_PATH = "/v1/agent-mcp"
 # A token is replaced once this share of its lifetime has passed, so a request never
 # leaves with a token about to expire.
 REFRESH_AT_FRACTION = 0.8
+
+
+HttpLibrary = Literal["httpx", "httpx2"]
+
+
+@dataclass(frozen=True)
+class _TokenRequest:
+    """The token request as plain data, so each HTTP library can build its own Request."""
+
+    url: str
+    headers: dict[str, str]
+    data: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -130,15 +145,14 @@ class AgentIdentity:
 
             return self._accept(response).value
 
-    def _token_request(self) -> httpx.Request:
+    def _token_request_data(self) -> _TokenRequest:
         headers: dict[str, str] = {}
 
         if self._dpop:
             headers["DPoP"] = dpop_proof(self._key, "POST", self._token_url)
 
-        return httpx.Request(
-            "POST",
-            self._token_url,
+        return _TokenRequest(
+            url=self._token_url,
             headers=headers,
             data={
                 "grant_type": "client_credentials",
@@ -148,6 +162,11 @@ class AgentIdentity:
                 "resource": self._resource_url,
             },
         )
+
+    def _token_request(self) -> httpx.Request:
+        spec = self._token_request_data()
+
+        return httpx.Request("POST", spec.url, headers=spec.headers, data=spec.data)
 
     def _accept(self, response: httpx.Response) -> _AccessToken:
         if response.status_code != 200:
@@ -187,13 +206,40 @@ class AgentIdentity:
     # Authenticating requests
     #
 
-    def httpx_auth(self) -> httpx.Auth:
-        """An ``httpx.Auth`` for sync and async clients that call the MCP endpoint."""
-        return _AgentAuth(self)
+    @overload
+    def httpx_auth(self, library: Literal["httpx"] = "httpx") -> httpx.Auth: ...
 
-    def _authorize(self, request: httpx.Request, token: _AccessToken) -> None:
-        # The token and the proof go to the AI agent endpoint only.
-        target = httpx.URL(self._resource_url)
+    @overload
+    def httpx_auth(self, library: Literal["httpx2"]) -> Any: ...
+
+    def httpx_auth(self, library: HttpLibrary = "httpx") -> Any:
+        """
+        An auth object for clients that call the MCP endpoint, sync or async. ``library`` is the
+        HTTP library of the client it goes on: ``"httpx"`` (the default) or ``"httpx2"``, which
+        the MCP Python SDK 2.x uses. ``httpx2`` is imported only when asked for.
+        """
+        if library == "httpx":
+            return _AgentAuth(self)
+
+        if library == "httpx2":
+            return _httpx2_auth_class()(self)
+
+        raise InvalidInputError('library must be "httpx" or "httpx2"', field="library")
+
+    def mcp_session(self, url: str | None = None) -> AbstractAsyncContextManager[Any]:
+        """
+        An async context manager that yields an initialized ``mcp.ClientSession`` connected to
+        the MCP endpoint as this AI agent. Needs the ``mcp`` extra: ``pip install
+        "getai-sdk[mcp]"``. ``url`` defaults to ``resource_url``.
+        """
+        from ._mcp import mcp_session
+
+        return mcp_session(self, url)
+
+    def _authorize(self, request: Any, token: _AccessToken) -> None:
+        # The token and the proof go to the AI agent endpoint only. The URL is parsed with the
+        # request's own URL class, so this works for httpx and httpx2 requests alike.
+        target = type(request.url)(self._resource_url)
 
         if (request.url.scheme, request.url.host, request.url.port) != (
             target.scheme,
@@ -215,16 +261,24 @@ class AgentIdentity:
         return f"AgentIdentity(asid={self._asid!r}, dpop={self._dpop})"
 
 
-class _AgentAuth(httpx.Auth):
+class _AgentAuthFlow:
     """
-    Fetches the token through the caller's own httpx client (so its transport, proxy and
-    timeout apply), signs every request, and retries once with a new token after a 401.
+    The auth flow shared by every HTTP library. It fetches the token through the caller's own
+    client (so its transport, proxy and timeout apply), signs every request, and retries once
+    with a new token after a 401. A subclass names its library in ``_library``.
     """
+
+    _library: ModuleType
 
     def __init__(self, identity: AgentIdentity):
         self._identity = identity
 
-    def sync_auth_flow(self, request: httpx.Request) -> Generator[httpx.Request, httpx.Response]:
+    def _token_request(self) -> Any:
+        spec = self._identity._token_request_data()
+
+        return self._library.Request("POST", spec.url, headers=spec.headers, data=spec.data)
+
+    def sync_auth_flow(self, request: Any) -> Generator[Any, Any, None]:
         identity = self._identity
 
         for attempt in range(2):
@@ -232,7 +286,7 @@ class _AgentAuth(httpx.Auth):
                 token = identity._token
 
                 if token is None or not token.is_fresh():
-                    response = yield identity._token_request()
+                    response = yield self._token_request()
 
                     response.read()
 
@@ -247,9 +301,7 @@ class _AgentAuth(httpx.Auth):
 
             identity._token = None
 
-    async def async_auth_flow(
-        self, request: httpx.Request
-    ) -> AsyncGenerator[httpx.Request, httpx.Response]:
+    async def async_auth_flow(self, request: Any) -> AsyncGenerator[Any, Any]:
         identity = self._identity
 
         for attempt in range(2):
@@ -257,7 +309,7 @@ class _AgentAuth(httpx.Auth):
                 token = identity._token
 
                 if token is None or not token.is_fresh():
-                    response = yield identity._token_request()
+                    response = yield self._token_request()
 
                     await response.aread()
 
@@ -274,6 +326,26 @@ class _AgentAuth(httpx.Auth):
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(asid={self._identity.asid!r})"
+
+
+class _AgentAuth(_AgentAuthFlow, httpx.Auth):
+    _library = httpx
+
+
+@lru_cache(maxsize=1)
+def _httpx2_auth_class() -> type:
+    try:
+        import httpx2
+    except ImportError:
+        raise ImportError(
+            'httpx_auth("httpx2") needs the httpx2 package, which mcp 2.x installs: '
+            'pip install "getai-sdk[mcp]"'
+        ) from None
+
+    class _AgentAuth2(_AgentAuthFlow, httpx2.Auth):
+        _library = httpx2
+
+    return _AgentAuth2
 
 
 def _transport_error(err: httpx.HTTPError) -> TransportError:
