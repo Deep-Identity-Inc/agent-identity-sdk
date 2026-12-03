@@ -7,6 +7,7 @@ from typing import Any
 
 from .._models import Key
 from ..internal._http import AsyncHttpClient, HttpClient
+from ..internal.ops.keys import add_key, list_keys, revoke_key
 
 
 class Keys:
@@ -21,13 +22,14 @@ class Keys:
         expires_at: datetime | None = None,
         label: str | None = None,
     ) -> Key:
-        raise NotImplementedError
+        """``expires_at`` defaults to the longest the registry allows (90 days)."""
+        return self._http.run(add_key(asid, public_jwk, expires_at=expires_at, label=label))
 
     def list(self, asid: str) -> list[Key]:
-        raise NotImplementedError
+        return self._http.run(list_keys(asid)).items
 
     def revoke(self, asid: str, kid: str, *, reason: str | None = None) -> Key:
-        raise NotImplementedError
+        return self._http.run(revoke_key(asid, kid, reason=reason))
 
 
 class AsyncKeys:
@@ -42,10 +44,11 @@ class AsyncKeys:
         expires_at: datetime | None = None,
         label: str | None = None,
     ) -> Key:
-        raise NotImplementedError
+        """``expires_at`` defaults to the longest the registry allows (90 days)."""
+        return await self._http.run(add_key(asid, public_jwk, expires_at=expires_at, label=label))
 
     async def list(self, asid: str) -> list[Key]:
-        raise NotImplementedError
+        return (await self._http.run(list_keys(asid))).items
 
     async def revoke(self, asid: str, kid: str, *, reason: str | None = None) -> Key:
-        raise NotImplementedError
+        return await self._http.run(revoke_key(asid, kid, reason=reason))

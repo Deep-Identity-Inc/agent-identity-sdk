@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from datetime import datetime, timezone
 from typing import Any
 
-from ..._models import Agent
+from ..._models import Agent, Key
 
 
 def print_result(value: Any, *, json_output: bool = False) -> None:
@@ -57,6 +57,9 @@ def _format_one(value: Any) -> str:
     if isinstance(value, Agent):
         return _format_agent(value)
 
+    if isinstance(value, Key):
+        return _format_key(value)
+
     return _format_fields(to_jsonable(value))
 
 
@@ -66,6 +69,9 @@ def _format_list(values: Sequence[Any]) -> str:
 
     if all(isinstance(value, Agent) for value in values):
         return _format_agent_table(values)
+
+    if all(isinstance(value, Key) for value in values):
+        return _format_key_table(values)
 
     return "\n\n".join(_format_one(value) for value in values)
 
@@ -95,11 +101,35 @@ def _format_agent(agent: Agent) -> str:
     return _align(fields)
 
 
-def _format_agent_table(agents: Sequence[Agent]) -> str:
-    rows = [("ASID", "NAME", "STATUS", "KEYS", "CREATED")]
+def _format_key(key: Key) -> str:
+    fields: list[tuple[str, str]] = [
+        ("kid", key.kid),
+        ("alg", key.alg),
+        ("status", key.status),
+        ("label", key.label or "-"),
+        ("expires", format_time(key.expires_at)),
+    ]
 
-    for agent in agents:
-        rows.append(
+    if key.revoked_at is not None:
+        fields.append(("revoked", format_time(key.revoked_at)))
+
+    return _align(fields)
+
+
+def _format_key_table(keys: Sequence[Key]) -> str:
+    return _table(
+        ("KID", "ALG", "STATUS", "LABEL", "EXPIRES"),
+        [
+            (key.kid, key.alg, key.status, key.label or "-", format_time(key.expires_at))
+            for key in keys
+        ],
+    )
+
+
+def _format_agent_table(agents: Sequence[Agent]) -> str:
+    return _table(
+        ("ASID", "NAME", "STATUS", "KEYS", "CREATED"),
+        [
             (
                 agent.asid,
                 agent.name,
@@ -107,9 +137,14 @@ def _format_agent_table(agents: Sequence[Agent]) -> str:
                 str(agent.active_key_count),
                 format_time(agent.created_at),
             )
-        )
+            for agent in agents
+        ],
+    )
 
-    widths = [max(len(row[column]) for row in rows) for column in range(len(rows[0]))]
+
+def _table(header: tuple[str, ...], body: Sequence[tuple[str, ...]]) -> str:
+    rows = [header, *body]
+    widths = [max(len(row[column]) for row in rows) for column in range(len(header))]
 
     return "\n".join(
         "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
