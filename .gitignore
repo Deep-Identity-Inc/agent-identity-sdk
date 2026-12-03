@@ -14,3 +14,6 @@ wheels/
 
 # Docs
 docs/oauth-requirements.md
+
+# Private keys
+*.pem
