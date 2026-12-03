@@ -182,6 +182,9 @@ async def register_agent(
         if key_out is not None:
             key = await _add_first_key(client, agent.asid, key_out, alg)
 
+            # The register response predates the key, so read the agent again for its count.
+            agent = await client.agents.get(agent.asid)
+
     if json_output:
         print_result({"agent": agent, "key": key}, json_output=True)
 
