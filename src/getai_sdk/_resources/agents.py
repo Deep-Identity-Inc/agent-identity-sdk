@@ -4,8 +4,84 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Iterator
 
-from .._models import Agent
+from .._errors import TransportError
+from .._models import Agent, AgentPage, AgentStatus
 from ..internal._http import AsyncHttpClient, HttpClient
+from ..internal.ops.agents import (
+    get_agent,
+    list_agents_page,
+    register_agent,
+    resume_agent,
+    revoke_agent,
+    suspend_agent,
+)
+
+
+class AgentList:
+    """
+    The AI agents of the organization. Iterating follows the registry's cursor until the
+    last page; ``pages()`` yields one ``AgentPage`` at a time. Nothing is requested until
+    the first page is read.
+    """
+
+    def __init__(self, http: HttpClient, *, status: AgentStatus | None, limit: int | None):
+        self._http = http
+        self._status = status
+        self._limit = limit
+
+    def pages(self) -> Iterator[AgentPage]:
+        cursor: str | None = None
+
+        while True:
+            page = self._http.run(
+                list_agents_page(cursor=cursor, limit=self._limit, status=self._status)
+            )
+
+            yield page
+
+            if page.next_cursor is None:
+                return
+
+            if page.next_cursor == cursor:
+                raise TransportError("The server returned the same page cursor twice")
+
+            cursor = page.next_cursor
+
+    def __iter__(self) -> Iterator[Agent]:
+        for page in self.pages():
+            yield from page.items
+
+
+class AsyncAgentList:
+    """Async version of ``AgentList``."""
+
+    def __init__(self, http: AsyncHttpClient, *, status: AgentStatus | None, limit: int | None):
+        self._http = http
+        self._status = status
+        self._limit = limit
+
+    async def pages(self) -> AsyncIterator[AgentPage]:
+        cursor: str | None = None
+
+        while True:
+            page = await self._http.run(
+                list_agents_page(cursor=cursor, limit=self._limit, status=self._status)
+            )
+
+            yield page
+
+            if page.next_cursor is None:
+                return
+
+            if page.next_cursor == cursor:
+                raise TransportError("The server returned the same page cursor twice")
+
+            cursor = page.next_cursor
+
+    async def __aiter__(self) -> AsyncIterator[Agent]:
+        async for page in self.pages():
+            for agent in page.items:
+                yield agent
 
 
 class Agents:
@@ -19,22 +95,25 @@ class Agents:
         description: str | None = None,
         self_asserted: dict[str, str] | None = None,
     ) -> Agent:
-        raise NotImplementedError
+        return self._http.run(
+            register_agent(name, description=description, self_asserted=self_asserted)
+        )
 
     def get(self, asid: str) -> Agent:
-        raise NotImplementedError
+        return self._http.run(get_agent(asid))
 
-    def list(self, *, limit: int | None = None) -> Iterator[Agent]:
-        raise NotImplementedError
+    def list(self, *, status: AgentStatus | None = None, limit: int | None = None) -> AgentList:
+        """``limit`` is the page size (1 to 50); iteration still covers every page."""
+        return AgentList(self._http, status=status, limit=limit)
 
     def suspend(self, asid: str, *, reason: str | None = None) -> Agent:
-        raise NotImplementedError
+        return self._http.run(suspend_agent(asid, reason=reason))
 
     def resume(self, asid: str) -> Agent:
-        raise NotImplementedError
+        return self._http.run(resume_agent(asid))
 
     def revoke(self, asid: str, *, reason: str | None = None) -> Agent:
-        raise NotImplementedError
+        return self._http.run(revoke_agent(asid, reason=reason))
 
 
 class AsyncAgents:
@@ -48,19 +127,24 @@ class AsyncAgents:
         description: str | None = None,
         self_asserted: dict[str, str] | None = None,
     ) -> Agent:
-        raise NotImplementedError
+        return await self._http.run(
+            register_agent(name, description=description, self_asserted=self_asserted)
+        )
 
     async def get(self, asid: str) -> Agent:
-        raise NotImplementedError
+        return await self._http.run(get_agent(asid))
 
-    def list(self, *, limit: int | None = None) -> AsyncIterator[Agent]:
-        raise NotImplementedError
+    def list(
+        self, *, status: AgentStatus | None = None, limit: int | None = None
+    ) -> AsyncAgentList:
+        """``limit`` is the page size (1 to 50); iteration still covers every page."""
+        return AsyncAgentList(self._http, status=status, limit=limit)
 
     async def suspend(self, asid: str, *, reason: str | None = None) -> Agent:
-        raise NotImplementedError
+        return await self._http.run(suspend_agent(asid, reason=reason))
 
     async def resume(self, asid: str) -> Agent:
-        raise NotImplementedError
+        return await self._http.run(resume_agent(asid))
 
     async def revoke(self, asid: str, *, reason: str | None = None) -> Agent:
-        raise NotImplementedError
+        return await self._http.run(revoke_agent(asid, reason=reason))

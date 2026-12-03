@@ -4,7 +4,7 @@ from typing import Any
 
 import httpx
 
-from .internal._agents import Agents, AsyncAgents
+from ._resources.agents import Agents, AsyncAgents
 from .internal._config import ClientSettings, resolve_api_key, resolve_settings
 from .internal._http import ApiKeyAuth, AsyncHttpClient, HttpClient
 
@@ -69,7 +69,7 @@ class GetaiClient(_BaseClient):
         _BaseClient.__init__(self, settings)
 
         self._http = HttpClient(**self._http_kwargs(auth))
-        self._agents = Agents()
+        self.agents = Agents(self._http)
 
     def close(self) -> None:
         self._http.close()
@@ -119,7 +119,7 @@ class AsyncGetaiClient(_BaseClient):
         _BaseClient.__init__(self, settings)
 
         self._http = AsyncHttpClient(**self._http_kwargs(auth))
-        self._agents = AsyncAgents()
+        self.agents = AsyncAgents(self._http)
 
     async def aclose(self) -> None:
         await self._http.aclose()

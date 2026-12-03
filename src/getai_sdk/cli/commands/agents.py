@@ -1,10 +1,181 @@
-"""Commands: agents register|show|list|update|suspend|resume|revoke."""
+"""Commands: agents show|list|update|suspend|resume|revoke."""
 
 from __future__ import annotations
 
 import argparse
 
+from ..auth.client import authenticated_client
+from ..output.printer import print_result
+from ..output.prompts import confirm
+from ..private_ops.agents import update_agent
+from ._common import add_json_flag, execute
+
+MAX_PAGE_SIZE = 50
+STATUSES = ("active", "suspended", "revoked")
+
 
 def register(subparsers: argparse._SubParsersAction) -> None:
     """Add this module's subcommands to the parser."""
-    raise NotImplementedError
+    parser = subparsers.add_parser("agents", help="Manage your AI agents")
+    commands = parser.add_subparsers(dest="agents_command", required=True)
+
+    show = commands.add_parser("show", help="Show one AI agent")
+    show.add_argument("asid")
+    add_json_flag(show)
+    show.set_defaults(handler=run_show)
+
+    listing = commands.add_parser("list", help="List your AI agents")
+    listing.add_argument("--status", choices=STATUSES, help="Only AI agents with this status")
+    listing.add_argument("--limit", type=_positive_int, help="Show at most this many")
+    add_json_flag(listing)
+    listing.set_defaults(handler=run_list)
+
+    update = commands.add_parser("update", help="Change an AI agent's name or DPoP requirement")
+    update.add_argument("asid")
+    update.add_argument("--name", help="The new name (1 to 80 characters)")
+    update.add_argument(
+        "--require-dpop",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Require (or stop requiring) DPoP-bound tokens",
+    )
+    add_json_flag(update)
+    update.set_defaults(handler=run_update)
+
+    suspend = commands.add_parser("suspend", help="Suspend an AI agent (it can be resumed)")
+    suspend.add_argument("asid")
+    suspend.add_argument("--reason", help="Why (up to 500 characters)")
+    add_json_flag(suspend)
+    suspend.set_defaults(handler=run_suspend)
+
+    resume = commands.add_parser("resume", help="Resume a suspended AI agent")
+    resume.add_argument("asid")
+    add_json_flag(resume)
+    resume.set_defaults(handler=run_resume)
+
+    revoke = commands.add_parser("revoke", help="Revoke an AI agent and all its keys (permanent)")
+    revoke.add_argument("asid")
+    revoke.add_argument("--reason", help="Why (up to 500 characters)")
+    revoke.add_argument("--yes", action="store_true", help="Don't ask for confirmation")
+    add_json_flag(revoke)
+    revoke.set_defaults(handler=run_revoke)
+
+
+def _positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number") from None
+
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+
+    return value
+
+
+#
+# Synchronous handler wrappers
+#
+
+
+def run_show(args: argparse.Namespace) -> int:
+    return execute(show(args.asid, json_output=args.json_output))
+
+
+def run_list(args: argparse.Namespace) -> int:
+    return execute(list_agents(args.status, args.limit, json_output=args.json_output))
+
+
+def run_update(args: argparse.Namespace) -> int:
+    return execute(update(args.asid, args.name, args.require_dpop, json_output=args.json_output))
+
+
+def run_suspend(args: argparse.Namespace) -> int:
+    return execute(suspend(args.asid, args.reason, json_output=args.json_output))
+
+
+def run_resume(args: argparse.Namespace) -> int:
+    return execute(resume(args.asid, json_output=args.json_output))
+
+
+def run_revoke(args: argparse.Namespace) -> int:
+    return execute(revoke(args.asid, args.reason, args.yes, json_output=args.json_output))
+
+
+#
+# Commands
+#
+
+
+async def show(asid: str, *, json_output: bool) -> int:
+    async with authenticated_client() as client:
+        agent = await client.agents.get(asid)
+
+    print_result(agent, json_output=json_output)
+
+    return 0
+
+
+async def list_agents(status: str | None, limit: int | None, *, json_output: bool) -> int:
+    page_size = None if limit is None else min(limit, MAX_PAGE_SIZE)
+
+    async with authenticated_client() as client:
+        agents = []
+
+        async for agent in client.agents.list(status=status, limit=page_size):  # type: ignore[arg-type]
+            agents.append(agent)
+
+            if limit is not None and len(agents) >= limit:
+                break
+
+    print_result(agents, json_output=json_output)
+
+    return 0
+
+
+async def update(
+    asid: str, name: str | None, require_dpop: bool | None, *, json_output: bool
+) -> int:
+    # Built first so a bad input fails before any login or network call.
+    operation = update_agent(asid, name=name, require_dpop=require_dpop)
+
+    async with authenticated_client() as client:
+        agent = await client._http.run(operation)
+
+    print_result(agent, json_output=json_output)
+
+    return 0
+
+
+async def suspend(asid: str, reason: str | None, *, json_output: bool) -> int:
+    async with authenticated_client() as client:
+        agent = await client.agents.suspend(asid, reason=reason)
+
+    print_result(agent, json_output=json_output)
+
+    return 0
+
+
+async def resume(asid: str, *, json_output: bool) -> int:
+    async with authenticated_client() as client:
+        agent = await client.agents.resume(asid)
+
+    print_result(agent, json_output=json_output)
+
+    return 0
+
+
+async def revoke(asid: str, reason: str | None, yes: bool, *, json_output: bool) -> int:
+    if not yes and not confirm(
+        f"Revoke {asid}? This is permanent: it can't be resumed and all its keys are revoked."
+    ):
+        print("Cancelled.")
+
+        return 1
+
+    async with authenticated_client() as client:
+        agent = await client.agents.revoke(asid, reason=reason)
+
+    print_result(agent, json_output=json_output)
+
+    return 0
