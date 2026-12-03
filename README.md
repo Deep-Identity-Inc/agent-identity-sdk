@@ -1,43 +1,40 @@
-# getai Agent Identity SDK
+# getai-sdk
 
-The getai agent identity SDK is an installable package that provides the following:
+Python SDK and `getai` CLI for operators of AI agents on [getai.id](https://getai.id) Agent Pay.
 
-- A library that operators can import and use in their own AI agent's code
-- A CLI tool for running getai same operations from a terminal i.e `getai register`, `getai keys add`
+- **Library** (`import getai_sdk`): register AI agents, manage their keys, let an agent authenticate as itself at runtime, and look up any ASID.
+- **CLI** (`getai`): the same management operations from a terminal.
 
-## What the library covers
+> **Status:** pre-release. The default service URLs still point at the dev environment.
 
-Operations for organizations running their own AI agents:
+## Install
 
-- Register: register an AI agent. If the organization’s VOC isn’t satisfied, print the verification link.
-- Keys: generate a key pair locally, upload the public JWK, list keys, rotate and revoke.
-- Status: show the AI agent’s status and its VOC state.
-- Attest: sign the X-UAIIP-Attestation header on outgoing requests. This waits until the open questions in the gap doc are settled.
+```bash
+pip install getai-sdk            # library and CLI
+pip install "getai-sdk[mcp]"     # adds AgentIdentity.mcp_session()
+```
 
-Verification: an exact-ASID lookup that accepts either an operator (key) or personal (oauth_client) which a tool provider or merchant can use to check an AI agent.
+Python 3.10 or newer. The `mcp` extra covers MCP Python SDK 1.x and 2.x. Without it, everything works except `mcp_session()`, which raises an `ImportError` that names the extra.
 
-## Not included in the library
+## Who uses what
 
-- Personal-connection operations; those stay with the browser OAuth flow.
-- World ID, fingerprinting and the soulbound token.
+| You are...                                     | Use                                                                 | Credential                          |
+| ---------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------- |
+| An operator managing AI agents from code       | `GetaiClient` / `AsyncGetaiClient`                                  | Organization API key                |
+| An operator managing AI agents by hand         | the `getai` CLI                                                     | `getai login` (your deepidv account) |
+| An AI agent running in production              | `AgentIdentity`                                                     | The agent's own private key only    |
+| A tool provider or merchant checking an agent  | `lookup()` / `async_lookup()`                                       | None                                |
 
-## Example Usage Code
+An AI agent in production never holds the organization's API key.
+
+## Quickstart (library)
 
 ```python
-import os
+from getai_sdk import AgentKey, GetaiClient, VocRequiredError
 
-from getai_sdk import (
-    GetaiClient,      # management, using the organization API key
-    AgentKey,         # an AI agent's key pair, held locally
-    AgentIdentity,    # runtime: the AI agent authenticating as itself
-    lookup,           # public ASID lookup, no credentials
-    GetaiError,       # base class for every error the SDK raises
-    VocRequiredError, # subclass of GetaiError
-)
+client = GetaiClient()  # reads GETAI_API_KEY, or GetaiClient(api_key="...")
 
-client = GetaiClient()  # reads GETAI_API_KEY; or GetaiClient(api_key="...")
-
-# Register: no prefix; the registry uses AGT
+# Register an AI agent
 try:
     agent = client.agents.register(
         name="invoice-bot",
@@ -45,26 +42,112 @@ try:
         self_asserted={"vendor": "Acme", "model": "claude-sonnet-5-5"},
     )
 except VocRequiredError as err:
-    print(err.reason)  # "no_passing_session", etc. Finish verification in the CLI or Back Office.
+    # The organization's accountable user hasn't completed verification (KYC).
+    print(err.reason)  # "no_admin_user", "no_verification_session" or "no_passing_session"
     raise
 
-print(agent.asid, agent.status)  # ASID-AGT-3f9a1c0b7e42 active
+# Give it a key. The private key stays on your side; only the public key is sent.
+key = AgentKey.generate()  # EdDSA by default, or AgentKey.generate("ES256")
+key.to_file("invoice-bot.pem")  # mode 0600; refuses to overwrite an existing file
 
-# Give it a key: the private key never leaves this machine
-key = AgentKey.generate(alg="EdDSA")  # or "ES256"
-registered = client.keys.add(agent.asid, key.public_jwk, label="prod-2026-11")
-print(registered.kid, registered.expires_at)  # 90 days from now by default
+registered = client.keys.add(agent.asid, key.public_jwk, label="prod-2026-12")
+print(registered.kid, registered.expires_at)  # keys expire after 90 days by default
 
-# Read
+# Read and manage
 agent = client.agents.get(agent.asid)
-for a in client.agents.list():  # pages through automatically
-    print(a.asid, a.name, a.status)
 
-keys = client.keys.list(agent.asid)
-client.keys.revoke(agent.asid, kid="...", reason="rotated")
+for item in client.agents.list(status="active"):  # pages through automatically
+    print(item.asid, item.name, item.status)
 
-voc = client.operator.voc()  # read-only: satisfied, reason, checked_at
+client.keys.list(agent.asid)
+client.keys.revoke(agent.asid, registered.kid, reason="rotated")
+client.agents.suspend(agent.asid, reason="investigating")
+client.agents.resume(agent.asid)
+client.agents.revoke(agent.asid)  # permanent
 ```
+
+`AsyncGetaiClient` has the same methods, awaited. Both clients can be used as context managers (`with` / `async with`) to close their connections.
+
+Every error is a `GetaiError` (`from getai_sdk import GetaiError`), with subclasses such as `AuthenticationError`, `NotFoundError`, `RateLimitError` (`.retry_after`), `InvalidInputError` (`.field`) and `VocRequiredError` (`.reason`).
+
+### Rotating a key without downtime
+
+An AI agent can hold two active keys. Add the new key, check it works, then revoke the old one. The CLI does all of this in one command (`getai keys rotate`).
+
+## An AI agent authenticating as itself
+
+`AgentIdentity` is what runs inside the AI agent. It holds the ASID and the private key, gets short-lived access tokens, adds DPoP proofs, and refreshes the token before it expires. It is async only.
+
+```python
+import os
+
+import httpx
+
+from getai_sdk import AgentIdentity, AgentKey
+
+identity = AgentIdentity(
+    os.environ["GETAI_ASID"],
+    AgentKey.from_env("GETAI_PRIVATE_KEY"),  # the PEM text; or AgentKey.from_file(path)
+    dpop=True,  # the default; required when the AI agent has require_dpop
+)
+
+# Without a framework: an initialized mcp.ClientSession (needs the mcp extra)
+async with identity.mcp_session() as session:
+    tools = await session.list_tools()
+    await session.call_tool("authorize_checkout", {...})
+
+# With your own HTTP client or a framework's MCP client
+async with httpx.AsyncClient(auth=identity.httpx_auth()) as http:
+    ...
+```
+
+`httpx_auth()` returns an `httpx.Auth` and works with sync and async clients. MCP Python SDK 2.x uses `httpx2` instead; for a client from that library use `identity.httpx_auth("httpx2")`.
+
+The token and its proofs are only ever sent to the AI agent endpoint. Any other host is refused.
+
+## Checking an AI agent (no credentials)
+
+```python
+from getai_sdk import lookup
+
+record = lookup("ASID-AGT-3F9A1C0B7E42")  # None if the ASID doesn't exist
+
+if record and record.status == "active":
+    print(record.name, record.verified, [k.kid for k in record.keys or []])
+```
+
+`async_lookup()` is the async version. It accepts both ASID kinds (`key` for operator-run agents and `oauth_client` for personal ones).
+
+## CLI
+
+```bash
+getai login                      # sign in with your deepidv account
+getai voc                        # is your organization's verification (VOC) satisfied?
+
+getai agents register --name invoice-bot --key-out invoice-bot.pem
+getai agents list [--status active]
+getai agents show ASID
+getai agents update ASID --name new-name [--require-dpop | --no-require-dpop]
+getai agents suspend ASID [--reason ...]
+getai agents resume ASID
+getai agents revoke ASID
+
+getai keys list ASID
+getai keys add ASID --generate --out key.pem     # or --public-key PATH (a JWK or PEM file)
+getai keys rotate ASID --out new-key.pem
+getai keys revoke ASID KID [--reason ...]
+
+getai lookup ASID                # public, no login
+getai logout
+```
+
+- `agents register` needs `--key-out PATH` (generate the first key and save the private key there) or `--no-key`. The private key is written once, with mode 0600, and is not stored anywhere else.
+- The `agents` and `keys` commands take `--json` for machine-readable output.
+- Private key files are never committed: `*.pem` is in `.gitignore`.
+
+## What isn't here
+
+Attestation (`X-UAIIP-Attestation`), starting a verification from the CLI (`getai verify`) and keychain storage for the login token are not part of version 1. Personal AI agent connections stay with the browser OAuth flow. The full requirements are in [`docs/requirements.md`](docs/requirements.md).
 
 ## Development Setup
 
