@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import os
 import sys
@@ -265,12 +266,13 @@ async def rotate(asid: str, alg: Alg, out: str, *, label: str | None, json_outpu
     credentials = await Session().current()
 
     async with authenticated_client() as client:
-        agent = await client.agents.get(asid)
+        # Neither request needs the other's result, so they wait on the network together.
+        agent, keys = await asyncio.gather(client.agents.get(asid), client.keys.list(asid))
 
         if agent.status != "active":
             raise GetaiError(f"{asid} is {agent.status}: only an active AI agent can rotate keys")
 
-        active = [key for key in await client.keys.list(asid) if key.status == "active"]
+        active = [key for key in keys if key.status == "active"]
 
         if not active:
             raise GetaiError(f"{asid} has no active key to rotate. Add one with `getai keys add`.")
