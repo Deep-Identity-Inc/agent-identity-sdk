@@ -19,6 +19,7 @@ async def test_async_lookup():
 
     logger.info("state: %s", inspect.getcoroutinestate(coro))
     logger.info("function: %s", coro.cr_code.co_name)
+    assert coro.cr_frame is not None
     logger.info("arguments: %s", pformat(coro.cr_frame.f_locals))
     # {'asid': 'ASID-AGT-B2802184923F'}
 
