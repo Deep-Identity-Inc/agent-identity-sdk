@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import time
 import uuid
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 from .._agent_key import AgentKey
 from ._jws import b64url, sign_jwt
@@ -86,8 +86,10 @@ def body_hash(body: bytes) -> str:
 def normalize_target(url: str) -> str:
     """
     The URL as signed and compared: lower-case scheme and host, no default port, an empty
-    path as ``/``, no query or fragment. Signer and verifier both go through this, so the
-    forms an HTTP library or a web framework gives one URL all match.
+    path as ``/``, no query or fragment, and the path percent-decoded and encoded again one
+    way (some web frameworks hand over the decoded path). Signer and verifier both go through
+    this, so the forms an HTTP library or a web framework gives one URL all match. The cost: a
+    path with ``%2F`` in it matches the same path with ``/``.
     """
     parts = urlsplit(url)
     scheme = parts.scheme.lower()
@@ -101,7 +103,9 @@ def normalize_target(url: str) -> str:
 
     netloc = host if port is None or port == default_port else f"{host}:{port}"
 
-    return urlunsplit((scheme, netloc, parts.path or "/", "", ""))
+    path = quote(unquote(parts.path), safe="/:@!$&'()*+,;=-._~") or "/"
+
+    return urlunsplit((scheme, netloc, path, "", ""))
 
 
 def _new_jti() -> str:

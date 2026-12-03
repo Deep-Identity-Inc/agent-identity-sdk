@@ -142,6 +142,8 @@ except AttestationError as err:
     print(err.reason)     # for example "bad_signature", "stale", "not_active"
 ```
 
+Pass the URL the caller used, not one your proxy rewrote: behind a proxy that changes the `Host` header, build it from the public host (`X-Forwarded-Host`). Percent-encoding does not matter: `/a%20b` and `/a b` are the same path.
+
 `attestation_auth()` never carries the access token, so it is safe to use with any host. The verifier does not remember used attestations: pass `seen=` to refuse replays inside the 60-second window.
 
 ## CLI

@@ -108,6 +108,32 @@ def test_url_forms_of_one_request_all_match(key, monkeypatch):
     verify_attestation(header, method="POST", url="https://tool.example/api/run", body=b"{}")
 
 
+@pytest.mark.parametrize(
+    "signed, received",
+    [
+        ("https://tool.example/a%20b/c", "https://tool.example/a b/c"),
+        ("https://tool.example/caf%C3%A9", "https://tool.example/café"),
+        ("https://tool.example/%7Euser", "https://tool.example/~user"),
+        ("https://tool.example/a%2Fb", "https://tool.example/a/b"),
+        ("https://tool.example", "https://tool.example/"),
+        ("http://tool.example:80/x?a=1", "http://TOOL.example/x"),
+        ("https://[::1]:8443/x", "https://[::1]:8443/x"),
+    ],
+)
+def test_the_forms_a_framework_gives_one_url_all_match(signed, received, key, monkeypatch):
+    _use(monkeypatch, _record(key))
+
+    verify_attestation(_header(key, url=signed), method="POST", url=received, body=b"{}")
+
+
+def test_a_different_path_is_still_refused(key, monkeypatch):
+    _use(monkeypatch, _record(key))
+
+    assert _reason(
+        _header(key, url="https://tool.example/a%20b"), url="https://tool.example/a"
+    ) == ("wrong_target")
+
+
 def test_a_different_body_url_or_method_is_refused(key, monkeypatch):
     _use(monkeypatch, _record(key))
     header = _header(key)
