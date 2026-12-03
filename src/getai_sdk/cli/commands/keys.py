@@ -1,4 +1,4 @@
-"""Commands: keys add|list|revoke (rotate comes with the runtime token core)."""
+"""Commands: keys add|list|revoke|rotate."""
 
 from __future__ import annotations
 
@@ -15,8 +15,10 @@ from cryptography.hazmat.primitives.asymmetric import ec, ed25519
 
 from ..._agent_key import ALGS, AgentKey, Alg, jwk_from_public_key
 from ..._errors import GetaiError, InvalidInputError
+from ..._identity import AgentIdentity
 from ...internal.ops.keys import MAX_KEY_LIFETIME
 from ..auth.client import authenticated_client
+from ..auth.session import Session
 from ..output.printer import print_result
 from ..output.prompts import confirm
 from ._common import add_json_flag, execute
@@ -62,6 +64,23 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     )
     add_json_flag(add)
     add.set_defaults(handler=run_add)
+
+    rotate = commands.add_parser(
+        "rotate", help="Replace an AI agent's only active key with a new one, without downtime"
+    )
+    rotate.add_argument("asid")
+    rotate.add_argument(
+        "--out", required=True, metavar="PATH", help="Where the new private key goes"
+    )
+    rotate.add_argument(
+        "--alg",
+        choices=ALGS,
+        default=DEFAULT_ALG,
+        help="Algorithm of the new key (default: %(default)s)",
+    )
+    rotate.add_argument("--label", help="A name for the new key (up to 80 characters)")
+    add_json_flag(rotate)
+    rotate.set_defaults(handler=run_rotate)
 
     revoke = commands.add_parser("revoke", help="Revoke a key (permanent)")
     revoke.add_argument("asid")
@@ -127,6 +146,12 @@ def run_add(args: argparse.Namespace) -> int:
 
 def run_revoke(args: argparse.Namespace) -> int:
     return execute(revoke(args.asid, args.kid, args.reason, args.yes, json_output=args.json_output))
+
+
+def run_rotate(args: argparse.Namespace) -> int:
+    return execute(
+        rotate(args.asid, args.alg, args.out, label=args.label, json_output=args.json_output)
+    )
 
 
 def _expiry(days: int | None) -> datetime | None:
@@ -228,6 +253,79 @@ async def revoke(asid: str, kid: str, reason: str | None, yes: bool, *, json_out
         revoked = await client.keys.revoke(asid, kid, reason=reason)
 
     print_result(revoked, json_output=json_output)
+
+    return 0
+
+
+async def rotate(asid: str, alg: Alg, out: str, *, label: str | None, json_output: bool) -> int:
+    """
+    Add a new key, prove it can get a token, then revoke the old one. The registry allows two
+    active keys, so the AI agent keeps working throughout.
+    """
+    credentials = await Session().current()
+
+    async with authenticated_client() as client:
+        agent = await client.agents.get(asid)
+
+        if agent.status != "active":
+            raise GetaiError(f"{asid} is {agent.status}: only an active AI agent can rotate keys")
+
+        active = [key for key in await client.keys.list(asid) if key.status == "active"]
+
+        if not active:
+            raise GetaiError(f"{asid} has no active key to rotate. Add one with `getai keys add`.")
+
+        if len(active) > 1:
+            raise GetaiError(
+                f"{asid} already has two active keys, the most it can hold. Revoke one with "
+                "`getai keys revoke` first, then rotate."
+            )
+
+        old = active[0]
+        new_key = AgentKey.generate(alg)
+
+        # Written before the registry hears of it: a registered key whose private half was
+        # lost to a failed write would be unusable. Removed again if the registry refuses it.
+        new_key.to_file(out)
+
+        try:
+            added = await client.keys.add(asid, new_key.public_jwk, label=label)
+        except BaseException:
+            Path(out).unlink(missing_ok=True)
+
+            raise
+
+        # From here the new key is registered, so the file stays whatever happens next.
+        identity = AgentIdentity(
+            asid, new_key, dpop=agent.require_dpop, base_url=credentials.oauth_url
+        )
+
+        try:
+            await identity.atoken()
+        except GetaiError as err:
+            raise GetaiError(
+                f"The new key {added.kid} was added and saved to {out}, but it couldn't get a "
+                f"token ({err}). The old key {old.kid} is still active and nothing was revoked. "
+                "Fix the cause, then revoke one of the two keys."
+            ) from None
+
+        try:
+            revoked = await client.keys.revoke(asid, old.kid, reason="rotated")
+        except GetaiError as err:
+            raise GetaiError(
+                f"The new key {added.kid} works and is saved to {out}, but revoking the old key "
+                f"{old.kid} failed ({err}). Both keys are active: run "
+                f"`getai keys revoke {asid} {old.kid}`."
+            ) from None
+
+    if json_output:
+        print_result({"new_key": added, "revoked_key": revoked}, json_output=True)
+
+        return 0
+
+    print_result(added)
+    print(f"\nRevoked the old key {revoked.kid}.")
+    print(f"Private key written to {out}. It is not stored anywhere else: keep it safe.")
 
     return 0
 
