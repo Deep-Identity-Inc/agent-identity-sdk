@@ -12,13 +12,18 @@ wheels/
 # ruff
 .ruff_cache
 
-# Docs
-docs/oauth-requirements.md
-
-# Private keys
+# Secrets and keys
+.env
+.env.*
+*.key
+*.p12
 *.pem
 
 # Coverage
 .coverage
 .coverage.*
 htmlcov/
+
+# macOS
+.DS_Store
+.pytest_cache/

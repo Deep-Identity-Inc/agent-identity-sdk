@@ -193,9 +193,9 @@ def test_login_reports_who_logged_in_and_errors_exit_1(run, monkeypatch):
 
     monkeypatch.setattr(login_module, "login", fail)
 
-    code, out, _ = run("login")
+    code, _, err = run("login")
 
-    assert code == 1 and "Login failed: nope" in out
+    assert code == 1 and "Login failed: nope" in err
 
 
 def test_login_urls_follow_the_environment(monkeypatch):
@@ -709,3 +709,15 @@ def test_rotate_removes_the_new_key_file_if_the_registry_refuses_the_key(run, lo
     code, _, _ = run("keys", "rotate", ASID, "--out", str(out_path))
 
     assert code == 1 and not out_path.exists() and not revoked.called
+
+
+@respx.mock
+def test_a_network_failure_while_adding_a_key_keeps_the_private_key_file(run, logged_in, tmp_path):
+    out_path = tmp_path / "k.pem"
+
+    respx.post(f"{API}/getai-agents/{ASID}/keys").mock(side_effect=httpx.ReadTimeout("slow"))
+
+    code, _, err = run("keys", "add", ASID, "--generate", "--out", str(out_path))
+
+    assert code == 1 and "may or may not be registered" in err
+    assert out_path.exists()

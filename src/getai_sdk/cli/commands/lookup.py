@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 
 from ..._lookup import async_lookup
-from .._async import run_async
+from ._common import execute
 
 
 def register(subparsers: argparse._SubParsersAction) -> None:
@@ -16,10 +16,14 @@ def register(subparsers: argparse._SubParsersAction) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
-    record = run_async(async_lookup(args.asid))
+    return execute(_lookup(args.asid))
+
+
+async def _lookup(asid: str) -> int:
+    record = await async_lookup(asid)
 
     if record is None:
-        print(f"No AI agent found for {args.asid}")
+        print(f"No AI agent found for {asid}")
 
         return 1
 

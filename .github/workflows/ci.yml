@@ -41,6 +41,14 @@ jobs:
         env:
           GETAI_MCP_VARIANT: "2"
 
+  # The declared minimum versions have to work, not just the latest ones the lockfile pins.
+  lowest-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --isolated --resolution lowest-direct --extra mcp --python 3.10 pytest -o log_cli=false
+
   # The SDK has to work in three installs: without the mcp extra, with mcp 1.x (httpx) and with
   # mcp 2.x (httpx2), on every supported Python.
   test:

@@ -430,13 +430,28 @@ async def test_a_failed_revoke_of_the_previous_login_does_not_undo_the_new_one()
 
 
 @respx.mock
-async def test_a_wrong_state_fails_the_login_and_exchanges_nothing():
+async def test_a_wrong_state_never_completes_the_login_and_exchanges_nothing():
     route = respx.post(TOKEN).mock(return_value=_tokens())
 
-    with pytest.raises(GetaiError, match="did not match"):
-        await _login(_Browser(state="forged"))
+    with pytest.raises(GetaiError, match="timed out"):
+        await _login(_Browser(state="forged"), timeout=0.3)
 
     assert not route.called and token_store.load() is None
+
+
+@respx.mock
+async def test_a_stray_request_with_a_wrong_state_does_not_abort_the_real_login():
+    respx.post(TOKEN).mock(return_value=_tokens())
+
+    class Both(_Browser):
+        def __call__(self, url: str) -> bool:
+            _Browser(state="forged")(url)  # a stray request first
+
+            return super().__call__(url)
+
+    await _login(Both())
+
+    assert token_store.load() is not None
 
 
 @respx.mock

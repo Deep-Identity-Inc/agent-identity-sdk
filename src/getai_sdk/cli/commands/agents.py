@@ -14,7 +14,7 @@ from ..auth.client import authenticated_client
 from ..output.printer import print_result
 from ..output.prompts import confirm
 from ..private_ops.agents import update_agent
-from ._common import add_json_flag, execute
+from ._common import add_json_flag, execute, settle_new_key_file
 
 MAX_PAGE_SIZE = 50
 STATUSES = ("active", "suspended", "revoked")
@@ -217,7 +217,7 @@ async def _add_first_key(client, asid: str, out: str, alg: Alg):
     try:
         return await client.keys.add(asid, key.public_jwk)
     except BaseException as err:
-        Path(out).unlink(missing_ok=True)
+        settle_new_key_file(out, asid, err)
 
         if isinstance(err, GetaiError):
             raise GetaiError(

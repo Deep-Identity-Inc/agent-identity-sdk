@@ -31,6 +31,7 @@ class AgentList:
 
     def pages(self) -> Iterator[AgentPage]:
         cursor: str | None = None
+        seen: set[str] = set()
 
         while True:
             page = self._http.run(
@@ -42,8 +43,10 @@ class AgentList:
             if page.next_cursor is None:
                 return
 
-            if page.next_cursor == cursor:
+            if page.next_cursor in seen:
                 raise TransportError("The server returned the same page cursor twice")
+
+            seen.add(page.next_cursor)
 
             cursor = page.next_cursor
 
@@ -62,6 +65,7 @@ class AsyncAgentList:
 
     async def pages(self) -> AsyncIterator[AgentPage]:
         cursor: str | None = None
+        seen: set[str] = set()
 
         while True:
             page = await self._http.run(
@@ -73,8 +77,10 @@ class AsyncAgentList:
             if page.next_cursor is None:
                 return
 
-            if page.next_cursor == cursor:
+            if page.next_cursor in seen:
                 raise TransportError("The server returned the same page cursor twice")
+
+            seen.add(page.next_cursor)
 
             cursor = page.next_cursor
 

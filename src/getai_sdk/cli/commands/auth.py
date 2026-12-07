@@ -15,6 +15,7 @@ from ...internal._http import (
 )
 from .._async import run_async
 from ..auth import login as auth_login
+from ..output.printer import print_error
 
 
 def register(subparsers: argparse._SubParsersAction) -> None:
@@ -45,7 +46,7 @@ def run_login(args: argparse.Namespace) -> int:
     try:
         run_async(login(args.base_url, args.oauth_url))
     except GetaiError as err:
-        print(err)
+        print_error(str(err))
 
         return 1
 
@@ -56,7 +57,7 @@ def run_logout(args: argparse.Namespace) -> int:
     try:
         run_async(logout())
     except GetaiError as err:
-        print(err)
+        print_error(str(err))
 
         return 1
 

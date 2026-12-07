@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
+
+# Python 3.10's fromisoformat only takes 3 or 6 fractional digits; JS and others send 1 to 9.
+_FRACTION = re.compile(r"\.(\d+)")
+
+
+def _even_fraction(text: str) -> str:
+    return _FRACTION.sub(lambda m: "." + m.group(1)[:6].ljust(6, "0"), text, count=1)
 
 
 def parse_json_iso_date(date: str | None) -> datetime | None:
@@ -26,7 +34,7 @@ def parse_json_iso_date(date: str | None) -> datetime | None:
     text = date[:-1] + "+00:00" if date.endswith(("Z", "z")) else date
 
     try:
-        parsed = datetime.fromisoformat(text)
+        parsed = datetime.fromisoformat(_even_fraction(text))
     except ValueError as err:
         raise ValueError(f"Invalid ISO 8601 timestamp: {date!r}") from err
 

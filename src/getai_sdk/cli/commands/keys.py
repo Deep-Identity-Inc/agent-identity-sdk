@@ -22,7 +22,7 @@ from ..auth.client import authenticated_client
 from ..auth.session import Session
 from ..output.printer import print_result
 from ..output.prompts import confirm
-from ._common import add_json_flag, execute
+from ._common import add_json_flag, execute, settle_new_key_file
 
 DEFAULT_ALG: Alg = "EdDSA"
 MAX_LIFETIME_DAYS = MAX_KEY_LIFETIME.days
@@ -195,13 +195,14 @@ async def add_generated(
         key = AgentKey.generate(alg)
 
         # The private key is written first, so a key the registry accepted can never be lost to
-        # a failed write. If the registry then refuses, the file is removed again.
+        # a failed write. If the registry refuses, the file is removed again; if the outcome is
+        # unknown (network failure), it is kept.
         key.to_file(out)
 
         try:
             added = await client.keys.add(asid, key.public_jwk, expires_at=expires_at, label=label)
-        except BaseException:
-            Path(out).unlink(missing_ok=True)
+        except BaseException as err:
+            settle_new_key_file(out, asid, err)
 
             raise
 
@@ -292,8 +293,8 @@ async def rotate(asid: str, alg: Alg, out: str, *, label: str | None, json_outpu
 
         try:
             added = await client.keys.add(asid, new_key.public_jwk, label=label)
-        except BaseException:
-            Path(out).unlink(missing_ok=True)
+        except BaseException as err:
+            settle_new_key_file(out, asid, err)
 
             raise
 

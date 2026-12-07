@@ -230,12 +230,10 @@ class _CallbackListener:
 
         query = {key: values[0] for key, values in parse_qs(target.query).items()}
 
+        # A request that doesn't carry this login's state isn't an answer to it (a stray
+        # request or another local program): it is refused and the wait goes on.
         if not hmac.compare_digest(query.get("state", ""), self._state):
-            self._result.set_exception(
-                GetaiError("Login failed: the response did not match this login attempt.")
-            )
-
-            return "400 Bad Request", _page("Login failed", "You can close this tab.")
+            return "400 Bad Request", _page("Login failed", "This link is not for this login.")
 
         if "error" in query:
             message = query.get("error_description") or query["error"]

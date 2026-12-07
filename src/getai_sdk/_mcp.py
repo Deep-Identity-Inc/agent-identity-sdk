@@ -20,7 +20,12 @@ async def mcp_session(identity: AgentIdentity, url: str | None = None) -> AsyncI
     try:
         from mcp import ClientSession
         from mcp.client.streamable_http import streamable_http_client
-    except ImportError:
+    except ModuleNotFoundError as err:
+        # Only a missing mcp package means the extra is missing; any other failed import is
+        # a different problem and keeps its own message.
+        if err.name is None or err.name.split(".")[0] != "mcp":
+            raise
+
         raise ImportError(
             'mcp_session() needs the "mcp" extra: pip install "getai-sdk[mcp]"'
         ) from None

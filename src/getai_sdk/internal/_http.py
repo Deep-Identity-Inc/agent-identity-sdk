@@ -13,6 +13,7 @@ endpoints such as the lookup.
 from __future__ import annotations
 
 import email.utils
+import math
 import os
 import random
 import time
@@ -121,10 +122,19 @@ class _HttpCore:
         if max_retries < 0:
             raise GetaiError("max_retries must be >= 0")
 
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+            raise GetaiError("timeout must be a number of seconds")
+
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise GetaiError("timeout must be greater than 0")
+
         parsed = urlparse(base_url)
 
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             raise GetaiError(f"Invalid base_url: {base_url!r}")
+
+        if parsed.query or parsed.fragment or parsed.username or parsed.password:
+            raise GetaiError("base_url must not carry a query, a fragment or credentials")
 
         # The API key must never travel over plain http to a remote host.
         if parsed.scheme != "https" and parsed.hostname not in _LOCAL_HOSTS:
@@ -268,7 +278,7 @@ class _HttpCore:
             ) from err
 
     @staticmethod
-    def _transport_error(method: str, url: str, err: httpx.TransportError) -> TransportError:
+    def _transport_error(method: str, url: str, err: Exception) -> TransportError:
         # Only the kind of failure: the text of a transport error can quote the request,
         # headers included, and the API key is one of them.
         return TransportError(f"{method} {url} failed: {type(err).__name__}")
@@ -350,7 +360,7 @@ class HttpClient(_HttpCore):
                 response = self._client.request(
                     method, url, json=json, params=params, headers=merged_headers
                 )
-            except httpx.TransportError as err:
+            except (httpx.RequestError, httpx.InvalidURL) as err:
                 if not self._should_retry_error(method, key, attempt):
                     raise self._transport_error(method, url, err) from err
 
@@ -526,7 +536,7 @@ class AsyncHttpClient(_HttpCore):
                 response = await self._client.request(
                     method, url, json=json, params=params, headers=merged_headers
                 )
-            except httpx.TransportError as err:
+            except (httpx.RequestError, httpx.InvalidURL) as err:
                 if not self._should_retry_error(method, key, attempt):
                     raise self._transport_error(method, url, err) from err
 

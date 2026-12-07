@@ -1,4 +1,5 @@
 # src/getai_sdk/__init__.py
+from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _version
 
 from getai_sdk._agent_key import AgentKey
@@ -33,7 +34,10 @@ from getai_sdk._models import (
     VocStatus,
 )
 
-__version__ = _version("getai-sdk")
+try:
+    __version__ = _version("getai-sdk")
+except PackageNotFoundError:  # running from a source tree that was never installed
+    __version__ = "0+unknown"
 
 # Public SDK members
 __all__ = [

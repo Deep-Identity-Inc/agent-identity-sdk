@@ -206,6 +206,12 @@ class AgentIdentity:
 
         return token
 
+    def _discard(self, refused: _AccessToken) -> None:
+        """Forget ``refused`` after a 401, unless another caller already replaced it."""
+        with self._thread_lock:
+            if self._token is refused:
+                self._token = None
+
     def _async_lock(self) -> asyncio.Lock:
         # An asyncio.Lock belongs to one event loop; keep one per running loop.
         loop = asyncio.get_running_loop()
@@ -339,7 +345,7 @@ class _AgentAuthFlow:
             if response.status_code != 401 or attempt == 1:
                 return
 
-            identity._token = None
+            identity._discard(token)
 
     async def async_auth_flow(self, request: Any) -> AsyncGenerator[Any, Any]:
         identity = self._identity
@@ -362,7 +368,7 @@ class _AgentAuthFlow:
             if response.status_code != 401 or attempt == 1:
                 return
 
-            identity._token = None
+            identity._discard(token)
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(asid={self._identity.asid!r})"
