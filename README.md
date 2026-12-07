@@ -1,6 +1,7 @@
 # deepidv Agent Identity SDK for Python
 
 [![CI](https://github.com/Deep-Identity-Inc/agent-identity-sdk/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Deep-Identity-Inc/agent-identity-sdk/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/getai-sdk)](https://pypi.org/project/getai-sdk/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/LICENSE)
 
 The Python SDK and `getai` command line tool for [getai.id](https://getai.id), deepidv's identity layer for AI agents.
@@ -334,6 +335,7 @@ Starting a verification from the CLI (`getai verify`) and keychain storage for t
 ## Links
 
 - [getai.id](https://getai.id)
+- [PyPI](https://pypi.org/project/getai-sdk/) · [Releases](https://github.com/Deep-Identity-Inc/agent-identity-sdk/releases) · [Latest release notes](https://github.com/Deep-Identity-Inc/agent-identity-sdk/releases/latest)
 - [Changelog](https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/CHANGELOG.md) · [Contributing](https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/CONTRIBUTING.md) · [Security policy](https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/SECURITY.md)
 - [Report an issue](https://github.com/Deep-Identity-Inc/agent-identity-sdk/issues)
 
