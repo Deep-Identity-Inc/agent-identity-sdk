@@ -27,3 +27,6 @@ htmlcov/
 # macOS
 .DS_Store
 .pytest_cache/
+
+# docs
+docs/

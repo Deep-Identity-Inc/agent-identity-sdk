@@ -8,13 +8,13 @@ The Python SDK and `getai` command line tool for [getai.id](https://getai.id), d
 - **Library** (`import getai_sdk`): register AI agents, manage their keys, let an agent authenticate as itself while it runs, sign the requests it sends to other tools, and check any AI agent by its ASID.
 - **CLI** (`getai`): the same management operations from a terminal.
 
-|              |                                                                      |
-| ------------ | -------------------------------------------------------------------- |
-| Package name | `getai-sdk` (what you `pip install`)                                 |
-| Import name  | `getai_sdk`                                                          |
-| Command      | `getai`                                                              |
-| Python       | 3.10 to 3.13                                                         |
-| License      | [MIT](LICENSE)                                                       |
+|              |                                      |
+| ------------ | ------------------------------------ |
+| Package name | `getai-sdk` (what you `pip install`) |
+| Import name  | `getai_sdk`                          |
+| Command      | `getai`                              |
+| Python       | 3.10 to 3.13                         |
+| License      | [MIT](LICENSE)                       |
 
 ## What it is for
 
@@ -39,18 +39,18 @@ The same identity is what getai.id Agent Pay builds on: an AI agent that authent
 
 ## Concepts
 
-| Term                         | Meaning                                                                                                                                                                              |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **AI agent**                 | The software that acts on someone's behalf. Registered by an operator.                                                                                                                |
-| **Operator**                 | The organization that registers and manages AI agents.                                                                                                                                |
-| **ASID**                     | The AI agent's identifier, for example `ASID-AGT-3F9A1C0B7E42`. Public.                                                                                                              |
-| **Organization API key**     | The operator's credential for managing AI agents (`GETAI_API_KEY`). Never given to an AI agent.                                                                                      |
-| **Key**                      | An Ed25519 (`EdDSA`) or EC P-256 (`ES256`) key pair. The private half belongs to the AI agent. The public half is registered with getai. Keys expire after 90 days by default, and an AI agent can hold two active keys at a time. |
-| **VOC**                      | The operator's own identity verification (KYC). An organization must have completed it before it can register AI agents.                                                             |
-| **Access token**             | A short-lived credential an AI agent gets by proving it holds its private key. It is used to call getai's MCP endpoint.                                                              |
-| **DPoP**                     | A proof, signed with the AI agent's key for each request, that ties an access token to its holder. On by default.                                                                    |
-| **Attestation**              | The `X-UAIIP-Attestation` header: a signature by the AI agent over one request, sent to a tool provider, who checks it against the public lookup.                                  |
-| **MCP**                      | Model Context Protocol. getai.id offers an MCP endpoint that an authenticated AI agent connects to.                                                                                  |
+| Term                     | Meaning                                                                                                                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **AI agent**             | The software that acts on someone's behalf. Registered by an operator.                                                                                                                                                             |
+| **Operator**             | The organization that registers and manages AI agents.                                                                                                                                                                             |
+| **ASID**                 | The AI agent's identifier, for example `ASID-AGT-3F9A1C0B7E42`. Public.                                                                                                                                                            |
+| **Organization API key** | The operator's credential for managing AI agents (`GETAI_API_KEY`). Never given to an AI agent.                                                                                                                                    |
+| **Key**                  | An Ed25519 (`EdDSA`) or EC P-256 (`ES256`) key pair. The private half belongs to the AI agent. The public half is registered with getai. Keys expire after 90 days by default, and an AI agent can hold two active keys at a time. |
+| **VOC**                  | The operator's own identity verification (KYC). An organization must have completed it before it can register AI agents.                                                                                                           |
+| **Access token**         | A short-lived credential an AI agent gets by proving it holds its private key. It is used to call getai's MCP endpoint.                                                                                                            |
+| **DPoP**                 | A proof, signed with the AI agent's key for each request, that ties an access token to its holder. On by default.                                                                                                                  |
+| **Attestation**          | The `X-UAIIP-Attestation` header: a signature by the AI agent over one request, sent to a tool provider, who checks it against the public lookup.                                                                                  |
+| **MCP**                  | Model Context Protocol. getai.id offers an MCP endpoint that an authenticated AI agent connects to.                                                                                                                                |
 
 ## Install
 
@@ -63,22 +63,22 @@ Python 3.10 or newer. The `mcp` extra works with MCP Python SDK 1.x and 2.x. Wit
 
 ## Who uses what
 
-| You are...                                    | Use                                    | Credential                            |
-| --------------------------------------------- | -------------------------------------- | ------------------------------------- |
-| An operator managing AI agents from code      | `GetaiClient` / `AsyncGetaiClient`     | Organization API key                  |
-| An operator managing AI agents by hand        | the `getai` CLI                        | `getai login` (your deepidv account)  |
-| An AI agent running in production             | `AgentIdentity`                        | The AI agent's own private key only   |
-| A tool provider or merchant checking an agent | `lookup()` / `verify_attestation()`    | None                                  |
+| You are...                                    | Use                                 | Credential                           |
+| --------------------------------------------- | ----------------------------------- | ------------------------------------ |
+| An operator managing AI agents from code      | `GetaiClient` / `AsyncGetaiClient`  | Organization API key                 |
+| An operator managing AI agents by hand        | the `getai` CLI                     | `getai login` (your deepidv account) |
+| An AI agent running in production             | `AgentIdentity`                     | The AI agent's own private key only  |
+| A tool provider or merchant checking an agent | `lookup()` / `verify_attestation()` | None                                 |
 
 ## Configuration
 
-| Variable               | Used by                              | Meaning                                                                                  |
-| ---------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `GETAI_API_KEY`        | `GetaiClient`, `AsyncGetaiClient`    | The organization API key, if you don't pass `api_key=`.                                  |
-| `GETAI_PRIVATE_KEY`    | `AgentKey.from_env()`                | The AI agent's private key as PEM text. You can name another variable.                   |
-| `GETAI_BASE_URL`       | clients, `getai login`               | The management API, if you don't pass `base_url=`. Default: `https://api.deepidv.com/v1`. |
-| `GETAI_MCP_BASE_URL`   | `AgentIdentity`, `getai login`       | The MCP and OAuth host. Default: `https://mcp.deepidv.com`.                              |
-| `GETAI_PROOF_API`      | `lookup()`, `verify_attestation()`   | The public lookup service. Default: `https://api.proof.deepidv.com`.                     |
+| Variable             | Used by                            | Meaning                                                                                   |
+| -------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GETAI_API_KEY`      | `GetaiClient`, `AsyncGetaiClient`  | The organization API key, if you don't pass `api_key=`.                                   |
+| `GETAI_PRIVATE_KEY`  | `AgentKey.from_env()`              | The AI agent's private key as PEM text. You can name another variable.                    |
+| `GETAI_BASE_URL`     | clients, `getai login`             | The management API, if you don't pass `base_url=`. Default: `https://api.deepidv.com/v1`. |
+| `GETAI_MCP_BASE_URL` | `AgentIdentity`, `getai login`     | The MCP and OAuth host. Default: `https://mcp.deepidv.com`.                               |
+| `GETAI_PROOF_API`    | `lookup()`, `verify_attestation()` | The public lookup service. Default: `https://api.proof.deepidv.com`.                      |
 
 The defaults are production. To work against a development or staging environment, set the three URL variables to that environment's hosts. An explicit argument always wins over a variable.
 
@@ -175,49 +175,49 @@ else:
 
 `AsyncGetaiClient` has the same methods, awaited. Both are context managers (`with` / `async with`) that close their connections.
 
-| Call                                                  | What it does                                                                        |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `client.agents.register(name, *, description, self_asserted)` | Register an AI agent. Safe to retry: the SDK sends an idempotency key.       |
-| `client.agents.get(asid)`                             | One AI agent.                                                                       |
-| `client.agents.list(*, status, limit)`                | Your AI agents. Iterating follows the pages for you. `limit` is the page size (1 to 50). |
-| `client.agents.suspend(asid, *, reason)` / `resume(asid)` | Pause and unpause an AI agent.                                                  |
-| `client.agents.revoke(asid, *, reason)`               | Permanently revoke an AI agent and all its keys.                                    |
-| `client.keys.add(asid, public_jwk, *, expires_at, label)` | Register a public key. Expires after 90 days at most.                           |
-| `client.keys.list(asid)`                              | An AI agent's keys.                                                                 |
-| `client.keys.revoke(asid, kid, *, reason)`            | Permanently revoke one key.                                                         |
+| Call                                                          | What it does                                                                             |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `client.agents.register(name, *, description, self_asserted)` | Register an AI agent. Safe to retry: the SDK sends an idempotency key.                   |
+| `client.agents.get(asid)`                                     | One AI agent.                                                                            |
+| `client.agents.list(*, status, limit)`                        | Your AI agents. Iterating follows the pages for you. `limit` is the page size (1 to 50). |
+| `client.agents.suspend(asid, *, reason)` / `resume(asid)`     | Pause and unpause an AI agent.                                                           |
+| `client.agents.revoke(asid, *, reason)`                       | Permanently revoke an AI agent and all its keys.                                         |
+| `client.keys.add(asid, public_jwk, *, expires_at, label)`     | Register a public key. Expires after 90 days at most.                                    |
+| `client.keys.list(asid)`                                      | An AI agent's keys.                                                                      |
+| `client.keys.revoke(asid, kid, *, reason)`                    | Permanently revoke one key.                                                              |
 
 Options: `GetaiClient(api_key=None, *, base_url=None, timeout=None, max_retries=None)`.
 
 ### `AgentKey`
 
-| Call                                                         | What it does                                                          |
-| ------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `AgentKey.generate(alg="EdDSA")`                             | A new key. `alg` is `"EdDSA"` or `"ES256"`.                           |
-| `AgentKey.from_file(path)` / `from_env(name)` / `from_pem(pem)` | Load an unencrypted PKCS#8 PEM private key.                        |
-| `key.public_jwk`                                             | The public key, as a JWK. This is what you register.                  |
-| `key.to_file(path, *, overwrite=False)` / `key.to_pem()`     | Save the key. Files are written 0600, and replaced atomically.        |
-| `key.sign(data)`                                             | A JWS-ready signature.                                                |
+| Call                                                            | What it does                                                   |
+| --------------------------------------------------------------- | -------------------------------------------------------------- |
+| `AgentKey.generate(alg="EdDSA")`                                | A new key. `alg` is `"EdDSA"` or `"ES256"`.                    |
+| `AgentKey.from_file(path)` / `from_env(name)` / `from_pem(pem)` | Load an unencrypted PKCS#8 PEM private key.                    |
+| `key.public_jwk`                                                | The public key, as a JWK. This is what you register.           |
+| `key.to_file(path, *, overwrite=False)` / `key.to_pem()`        | Save the key. Files are written 0600, and replaced atomically. |
+| `key.sign(data)`                                                | A JWS-ready signature.                                         |
 
 ### `AgentIdentity` (runs inside the AI agent)
 
 `AgentIdentity(asid, key, *, dpop=True, base_url=None, resource_url=None, timeout=None)`
 
-| Call                                         | What it does                                                                                       |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `identity.token()` / `await identity.atoken()` | A current access token, renewed before it expires.                                               |
-| `identity.mcp_session()`                     | An async context manager yielding an initialized `mcp.ClientSession`. Needs the `mcp` extra.       |
-| `identity.httpx_auth(library="httpx")`       | An `httpx.Auth` that signs calls to the MCP endpoint. Use `"httpx2"` for MCP Python SDK 2.x clients. |
-| `identity.attestation_auth(library="httpx")` | An `httpx.Auth` that adds `X-UAIIP-Attestation` to every request, for any host. It never carries the access token. |
-| `identity.attest(method, url, body=b"")`     | The header value for one request, for HTTP libraries other than httpx.                             |
+| Call                                           | What it does                                                                                                       |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `identity.token()` / `await identity.atoken()` | A current access token, renewed before it expires.                                                                 |
+| `identity.mcp_session()`                       | An async context manager yielding an initialized `mcp.ClientSession`. Needs the `mcp` extra.                       |
+| `identity.httpx_auth(library="httpx")`         | An `httpx.Auth` that signs calls to the MCP endpoint. Use `"httpx2"` for MCP Python SDK 2.x clients.               |
+| `identity.attestation_auth(library="httpx")`   | An `httpx.Auth` that adds `X-UAIIP-Attestation` to every request, for any host. It never carries the access token. |
+| `identity.attest(method, url, body=b"")`       | The header value for one request, for HTTP libraries other than httpx.                                             |
 
 The access token and its proofs are only sent to the AI agent endpoint. Any other host is refused.
 
 ### Looking up and verifying (no credentials)
 
-| Call                                                                    | What it does                                                                                           |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `lookup(asid)` / `await async_lookup(asid)`                             | The public `AgentRecord`, or `None` if the ASID doesn't exist. Accepts both kinds of ASID: `key` (operator-run) and `oauth_client` (personal). |
-| `verify_attestation(header, *, method, url, body=b"", max_age=60.0, seen=None)` | The `AgentRecord` of the AI agent that signed the request, or an `AttestationError`. `async_verify_attestation` is the async version. |
+| Call                                                                            | What it does                                                                                                                                   |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lookup(asid)` / `await async_lookup(asid)`                                     | The public `AgentRecord`, or `None` if the ASID doesn't exist. Accepts both kinds of ASID: `key` (operator-run) and `oauth_client` (personal). |
+| `verify_attestation(header, *, method, url, body=b"", max_age=60.0, seen=None)` | The `AgentRecord` of the AI agent that signed the request, or an `AttestationError`. `async_verify_attestation` is the async version.          |
 
 `AttestationError.reason` is one of `malformed`, `wrong_type`, `unknown_asid`, `not_active`, `wrong_target`, `body_mismatch`, `stale`, `no_usable_key`, `bad_signature` or `replayed`.
 
@@ -262,7 +262,7 @@ Messages never contain headers or request bodies, so credentials can't leak thro
 - **Verifying attestations.**
   - Pass the URL the caller used. Behind a proxy that changes the `Host` header, build it from the public host (`X-Forwarded-Host`). Percent-encoding doesn't matter, so `/a%20b` and `/a b` are the same path.
   - The query string is not part of what is signed, so a query is not protected against tampering. Don't carry authority in a query string on endpoints that rely on attestation.
-  - Attestations are valid for 60 seconds by default (`max_age`), and each carries a single-use id. The verifier remembers nothing, so pass `seen=` to refuse a replay inside that window, and keep the ids in a store shared by all your servers. Scope the store by ASID if you want ids from different AI agents kept apart.
+  - Attestations are valid for 60 seconds by default (`max_age`), and each carries a single-use id. The verifier remembers nothing, so pass `seen=` to refuse a replay inside that window, and keep the ids in a store shared by all your servers.
 - **Tokens never travel.** The access token is only sent to the AI agent endpoint, and `attestation_auth()` never carries it.
 - **Report a vulnerability** privately: see [SECURITY.md](SECURITY.md).
 
