@@ -1,0 +1,27 @@
+name: Live smoke test
+
+# Calls a real getai environment, so it never runs on a pull request: start it by hand, or it
+# runs once a week. Needs the repository secret GETAI_API_KEY (a dev or staging key) and the
+# variables GETAI_BASE_URL and GETAI_PROOF_API for that environment.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --python 3.12
+      - run: uv run --no-sync pytest -m live tests/live -o log_cli=false
+        env:
+          GETAI_LIVE_TESTS: "1"
+          GETAI_API_KEY: ${{ secrets.GETAI_API_KEY }}
+          GETAI_BASE_URL: ${{ vars.GETAI_BASE_URL }}
+          GETAI_PROOF_API: ${{ vars.GETAI_PROOF_API }}

@@ -1,31 +1,54 @@
-from functools import cache
+import asyncio
+import threading
+import weakref
 
 from ._errors import NotFoundError
 from ._models.lookup import AgentRecord
-from .internal._http import AsyncHttpClient, HttpClient
+from .internal._http import DEFAULT_PROOF_API, PROOF_API_ENV, AsyncHttpClient, HttpClient, env_url
+from .internal._operation import build_path
 
-PUBLIC_PROOF_API = "https://api.proof.deepidv.com"
-# PUBLIC_PROOF_API = "https://staging-api.proof.deepidv.com"  # Test dev api
+# One client per proof API URL (the URL is read from ``GETAI_PROOF_API`` on each call, so a
+# test or a staging setup can change it), and, for async, one per running event loop: an
+# httpx async client can't be used from a loop other than the one that first used it.
+_lock = threading.Lock()
+_clients: dict[str, HttpClient] = {}
+_async_clients: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, AsyncHttpClient]] = (
+    weakref.WeakKeyDictionary()
+)
 
 
-@cache
 def _http_client() -> HttpClient:
-    return HttpClient(auth=None, base_url=PUBLIC_PROOF_API)
+    url = env_url(PROOF_API_ENV, DEFAULT_PROOF_API)
+
+    with _lock:
+        if url not in _clients:
+            _clients[url] = HttpClient(auth=None, base_url=url)
+
+        return _clients[url]
 
 
-@cache
 def _async_http_client() -> AsyncHttpClient:
-    return AsyncHttpClient(auth=None, base_url=PUBLIC_PROOF_API)
+    url = env_url(PROOF_API_ENV, DEFAULT_PROOF_API)
+    loop = asyncio.get_running_loop()
+
+    with _lock:
+        per_loop = _async_clients.setdefault(loop, {})
+
+        if url not in per_loop:
+            per_loop[url] = AsyncHttpClient(auth=None, base_url=url)
+
+        return per_loop[url]
 
 
 def lookup(asid: str) -> AgentRecord | None:
     """
-    Does a public lookup of a n ASID and returns the corresponding
-    AgentRecord or None if no agent was found for the provided ASID.
+    Does a public lookup of an ASID and returns the corresponding AgentRecord, or None if no
+    agent was found for it. The service is ``https://api.proof.deepidv.com`` unless
+    ``GETAI_PROOF_API`` is set.
     """
 
     try:
-        agent_record = _http_client().get(f"v1/agent/{asid}", model=AgentRecord)
+        agent_record = _http_client().get(build_path("v1", "agent", asid), model=AgentRecord)
     except NotFoundError:
         return None
 
@@ -33,13 +56,12 @@ def lookup(asid: str) -> AgentRecord | None:
 
 
 async def async_lookup(asid: str) -> AgentRecord | None:
-    """
-    Does a public lookup of a n ASID and returns the corresponding
-    AgentRecord or None if no agent was found for the provided ASID.
-    """
+    """``lookup``, async."""
 
     try:
-        agent_record = await _async_http_client().get(f"v1/agent/{asid}", model=AgentRecord)
+        agent_record = await _async_http_client().get(
+            build_path("v1", "agent", asid), model=AgentRecord
+        )
     except NotFoundError:
         return None
 

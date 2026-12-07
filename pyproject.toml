@@ -3,13 +3,29 @@ name = "getai-sdk"
 version = "0.1.0"
 description = "deepidv getai.id agent identity sdk"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "deepidv", email = "luka@deepidv.com" }]
-requires-python = ">=3.10"
-dependencies = [
-    "cryptography>=50.0.2",
-    "filelock>=4.1.0",
-    "httpx>=0.28.1",
+keywords = ["getai", "deepidv", "ai-agents", "agent-identity", "attestation", "mcp"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Typing :: Typed",
 ]
+requires-python = ">=3.10"
+dependencies = ["cryptography>=50.0.2", "filelock>=4.1.0", "httpx>=0.28.1"]
+
+[project.urls]
+Homepage = "https://getai.id"
+Repository = "https://github.com/Deep-Identity-Inc/agent-identity-sdk"
+Issues = "https://github.com/Deep-Identity-Inc/agent-identity-sdk/issues"
 
 #
 # Optional dependencies for clients that require MCP usage. Must
@@ -30,6 +46,7 @@ module-name = "getai_sdk"
 dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
     "respx>=0.23.1",
     "ruff>=0.17.6",
 ]
@@ -39,11 +56,34 @@ dev = [
 #
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers", "--strict-config"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "-m", "not live"]
+markers = [
+    "live: calls the real getai service (needs GETAI_API_KEY and GETAI_LIVE_TESTS=1); never run by default",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 log_cli = true
 log_cli_level = "INFO"
+
+#
+# Coverage: measured in CI on one job with every extra installed. The floor leaves room for
+# the few Windows-only and defensive branches.
+#
+[tool.coverage.run]
+source = ["getai_sdk"]
+branch = false
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
+
+#
+# Type checking (run in CI with the same pinned version)
+#
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.10"
 
 #
 # Defined CLI commands through package scripts

@@ -38,6 +38,11 @@ def b64url_decode(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
+def _refuse_constant(name: str) -> Any:
+    """``NaN`` and ``Infinity`` are not JSON: refuse them rather than let them through."""
+    raise ValueError(name)
+
+
 def split_jwt(token: str) -> tuple[dict[str, Any], dict[str, Any], bytes, bytes]:
     """
     ``(header, claims, signing_input, signature)`` of a compact JWS. Raises ``ValueError`` if
@@ -49,11 +54,12 @@ def split_jwt(token: str) -> tuple[dict[str, Any], dict[str, Any], bytes, bytes]
         raise ValueError("not a compact JWS")
 
     try:
-        header = json.loads(b64url_decode(parts[0]))
-        claims = json.loads(b64url_decode(parts[1]))
+        header = json.loads(b64url_decode(parts[0]), parse_constant=_refuse_constant)
+        claims = json.loads(b64url_decode(parts[1]), parse_constant=_refuse_constant)
         signature = b64url_decode(parts[2])
         signing_input = f"{parts[0]}.{parts[1]}".encode("ascii")
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
+        # RecursionError: deeply nested JSON from an attacker must not escape as a crash.
         raise ValueError("not a compact JWS") from None
 
     if not isinstance(header, dict) or not isinstance(claims, dict):

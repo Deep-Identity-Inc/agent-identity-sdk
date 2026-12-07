@@ -1,29 +1,68 @@
-import inspect
-import logging
-from pprint import pformat
+"""Offline checks for the public ASID lookup (the proof API is mocked)."""
+
+import asyncio
+
+import httpx
+import pytest
+import respx
 
 from getai_sdk import async_lookup, lookup
 
-logger = logging.getLogger(__name__)
+PROOF = "https://proof.example"
+
+RECORD = {
+    "asid": "ASID-AGT-TEST",
+    "kind": "key",
+    "status": "active",
+    "status_changed_at": None,
+    "verified": True,
+    "verified_at": "2026-01-01T00:00:00Z",
+    "created_at": "2026-01-01T00:00:00Z",
+    "name": "test",
+    "keys": [],
+}
 
 
-def test_lookup():
-    # result = lookup(asid="ASID-AGT-B2802184923F") # dev test
-    result = lookup(asid="ASID-AGT-22D3C5D4A3E5")  # prod test
-    logger.info("test_lookup_result: %s\n", pformat(result))
+@pytest.fixture(autouse=True)
+def proof_api(monkeypatch):
+    monkeypatch.setenv("GETAI_PROOF_API", PROOF)
 
 
-async def test_async_lookup():
-    # coro = async_lookup(asid="ASID-AGT-B2802184923F") # dev test
-    coro = async_lookup(asid="ASID-AGT-22D3C5D4A3E5")  # prod test
+@respx.mock
+def test_lookup_finds_a_record():
+    route = respx.get(f"{PROOF}/v1/agent/ASID-AGT-TEST").mock(
+        return_value=httpx.Response(200, json=RECORD)
+    )
 
-    logger.info("state: %s", inspect.getcoroutinestate(coro))
-    logger.info("function: %s", coro.cr_code.co_name)
-    assert coro.cr_frame is not None
-    logger.info("arguments: %s", pformat(coro.cr_frame.f_locals))
-    # {'asid': 'ASID-AGT-B2802184923F'}
+    record = lookup("ASID-AGT-TEST")
 
-    result = await coro
+    assert route.called
+    assert record is not None and record.asid == "ASID-AGT-TEST"
 
-    logger.info("state: %s", inspect.getcoroutinestate(coro))
-    logger.info("async_test_lookup_result:\n%s", pformat(result))
+
+@respx.mock
+def test_lookup_returns_none_for_an_unknown_asid():
+    respx.get(f"{PROOF}/v1/agent/ASID-AGT-NONE").mock(return_value=httpx.Response(404, json={}))
+
+    assert lookup("ASID-AGT-NONE") is None
+
+
+@respx.mock
+def test_an_asid_can_not_change_the_route():
+    route = respx.get(url__regex=rf"{PROOF}/v1/agent/.*").mock(
+        return_value=httpx.Response(404, json={})
+    )
+
+    lookup("x?y=1#z")
+
+    assert route.calls.last.request.url.raw_path == b"/v1/agent/x%3Fy%3D1%23z"
+
+
+@respx.mock
+def test_async_lookup_works_across_event_loops():
+    respx.get(f"{PROOF}/v1/agent/ASID-AGT-TEST").mock(return_value=httpx.Response(200, json=RECORD))
+
+    for _ in range(2):
+        record = asyncio.run(async_lookup("ASID-AGT-TEST"))
+
+        assert record is not None

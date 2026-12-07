@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import hmac
+import math
+import re
 import time
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 
-from ._errors import AttestationError
+from ._errors import AttestationError, InvalidInputError
 from ._lookup import async_lookup, lookup
 from ._models.lookup import AgentRecord, RecordKey
 from .internal._agent_auth import ATTESTATION_TYP, body_hash, normalize_target
@@ -20,8 +22,15 @@ DEFAULT_MAX_AGE_SECONDS = 60.0
 CLOCK_SKEW_SECONDS = 5.0
 
 
+# An ASID is an identifier, never a path: this is checked before it is used to look anything up.
+_ASID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
+
+
 class _Parsed:
     def __init__(self, header: str):
+        if not isinstance(header, str):
+            raise AttestationError("The attestation is not a compact JWS", reason="malformed")
+
         try:
             self.header, self.claims, self.signing_input, self.signature = split_jwt(header.strip())
         except ValueError:
@@ -34,8 +43,13 @@ class _Parsed:
 
         asid = self.claims.get("asid")
 
-        if not isinstance(asid, str) or not asid:
+        if not isinstance(asid, str) or not _ASID_PATTERN.fullmatch(asid):
             raise AttestationError("The attestation names no AI agent", reason="malformed")
+
+        jti = self.claims.get("jti")
+
+        if not isinstance(jti, str) or not jti:
+            raise AttestationError("The attestation has no single-use id", reason="malformed")
 
         self.asid: str = asid
 
@@ -58,6 +72,8 @@ def verify_attestation(
     ``seen(jti)`` is called with the attestation's single-use id and returns True if you have
     already accepted it; it is how a replay inside ``max_age`` is refused.
     """
+    _check_max_age(max_age)
+
     parsed = _Parsed(header)
     record = lookup(parsed.asid)
 
@@ -74,10 +90,20 @@ async def async_verify_attestation(
     seen: Callable[[str], bool] | None = None,
 ) -> AgentRecord:
     """``verify_attestation``, async."""
+    _check_max_age(max_age)
+
     parsed = _Parsed(header)
     record = await async_lookup(parsed.asid)
 
     return _check(parsed, record, method, url, body, max_age, seen)
+
+
+def _check_max_age(max_age: float) -> None:
+    if isinstance(max_age, bool) or not isinstance(max_age, (int, float)):
+        raise InvalidInputError("max_age must be a number of seconds", field="max_age")
+
+    if not math.isfinite(max_age) or max_age <= 0:
+        raise InvalidInputError("max_age must be finite and greater than 0", field="max_age")
 
 
 def _check(
@@ -94,6 +120,9 @@ def _check(
 
     if record.status != "active":
         raise AttestationError(f"The AI agent is {record.status}", reason="not_active")
+
+    if record.asid != parsed.asid:
+        raise AttestationError("The record is not for the AI agent named", reason="unknown_asid")
 
     claims = parsed.claims
 
@@ -115,8 +144,8 @@ def _check(
     if (
         not isinstance(issued_at, (int, float))
         or isinstance(issued_at, bool)
-        or issued_at < now - max_age
-        or issued_at > now + CLOCK_SKEW_SECONDS
+        or not math.isfinite(issued_at)
+        or not (now - max_age <= issued_at <= now + CLOCK_SKEW_SECONDS)
     ):
         raise AttestationError("The attestation is not recent", reason="stale")
 
@@ -130,9 +159,7 @@ def _check(
             "The signature matches none of the AI agent's keys", reason="bad_signature"
         )
 
-    jti = claims.get("jti")
-
-    if seen is not None and isinstance(jti, str) and seen(jti):
+    if seen is not None and seen(parsed.claims["jti"]):
         raise AttestationError("The attestation was already used", reason="replayed")
 
     return record

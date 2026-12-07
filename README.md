@@ -1,11 +1,12 @@
 # getai-sdk
 
+[![CI](https://github.com/Deep-Identity-Inc/agent-identity-sdk/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Deep-Identity-Inc/agent-identity-sdk/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Python SDK and `getai` CLI for operators of AI agents on [getai.id](https://getai.id) Agent Pay.
 
 - **Library** (`import getai_sdk`): register AI agents, manage their keys, let an agent authenticate as itself at runtime, and look up any ASID.
 - **CLI** (`getai`): the same management operations from a terminal.
-
-> **Status:** pre-release. The default service URLs still point at the dev environment.
 
 ## Install
 
@@ -175,7 +176,7 @@ getai logout
 
 ## What isn't here
 
-Starting a verification from the CLI (`getai verify`) and keychain storage for the login token are not part of version 1. Personal AI agent connections stay with the browser OAuth flow. The full requirements are in [`docs/requirements.md`](docs/requirements.md).
+Starting a verification from the CLI (`getai verify`) and keychain storage for the login token are not part of version 1. Personal AI agent connections stay with the browser OAuth flow.
 
 ## Development Setup
 

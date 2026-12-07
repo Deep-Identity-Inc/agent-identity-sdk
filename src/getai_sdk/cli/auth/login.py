@@ -272,8 +272,16 @@ async def logout() -> LogoutResult:
         try:
             credentials = token_store.load()
         except AuthenticationError:
-            # An unreadable or unsafe file can't be revoked, but it must still go.
-            return LogoutResult(was_logged_in=token_store.delete())
+            # An unreadable or unsafe file can't be trusted, so its tokens and URLs are never
+            # used to call the server. The file must still go, and the user is told the
+            # session was not revoked.
+            return LogoutResult(
+                was_logged_in=token_store.delete(),
+                revoke_error=(
+                    "the credentials file could not be trusted, so the session was not "
+                    "revoked on the server"
+                ),
+            )
 
         if credentials is None:
             return LogoutResult(was_logged_in=False)

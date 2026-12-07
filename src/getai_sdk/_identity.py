@@ -9,7 +9,7 @@ import time
 import weakref
 from collections.abc import AsyncGenerator, Generator
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from types import ModuleType
 from typing import Any, Literal, overload
@@ -33,7 +33,13 @@ from .internal._agent_auth import (
     client_assertion,
     dpop_proof,
 )
-from .internal._http import DEFAULT_MCP_BASE_URL, DEFAULT_TIMEOUT, _HttpCore
+from .internal._http import (
+    DEFAULT_MCP_BASE_URL,
+    DEFAULT_TIMEOUT,
+    MCP_BASE_URL_ENV,
+    _HttpCore,
+    env_url,
+)
 
 AGENT_MCP_PATH = "/v1/agent-mcp"
 
@@ -50,13 +56,13 @@ class _TokenRequest:
     """The token request as plain data, so each HTTP library can build its own Request."""
 
     url: str
-    headers: dict[str, str]
-    data: dict[str, str]
+    headers: dict[str, str] = field(repr=False)
+    data: dict[str, str] = field(repr=False)
 
 
 @dataclass(frozen=True)
 class _AccessToken:
-    value: str
+    value: str = field(repr=False)
     refresh_at: float  # time.monotonic()
     bound: bool  # DPoP-bound: sent with the DPoP scheme and a proof per request
 
@@ -95,7 +101,7 @@ class AgentIdentity:
         self._dpop = dpop
         self._timeout = DEFAULT_TIMEOUT if timeout is None else timeout
 
-        origin = (base_url or DEFAULT_MCP_BASE_URL).rstrip("/")
+        origin = (base_url or env_url(MCP_BASE_URL_ENV, DEFAULT_MCP_BASE_URL)).rstrip("/")
 
         self._resource_url = (resource_url or f"{origin}{AGENT_MCP_PATH}").rstrip("/")
         self._issuer = f"{self._resource_url}/oauth"

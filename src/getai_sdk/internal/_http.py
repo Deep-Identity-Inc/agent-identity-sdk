@@ -13,6 +13,7 @@ endpoints such as the lookup.
 from __future__ import annotations
 
 import email.utils
+import os
 import random
 import time
 import uuid
@@ -30,10 +31,21 @@ from .._errors import GetaiError, TransportError, error_from_response
 if TYPE_CHECKING:
     from ._operation import Operation
 
-# DEFAULT_BASE_URL = "https://api.deepidv.com/v1"
-DEFAULT_BASE_URL = "https://REDACTED-API-GATEWAY-HOST/dev/v1"  # dev resource
-# DEFAULT_MCP_BASE_URL = "https://mcp.deepidv.com"
-DEFAULT_MCP_BASE_URL = "https://dev-mcp.deepidv.com"  # dev MCP URL
+DEFAULT_BASE_URL = "https://api.deepidv.com/v1"
+DEFAULT_MCP_BASE_URL = "https://mcp.deepidv.com"
+DEFAULT_PROOF_API = "https://api.proof.deepidv.com"
+
+# Environment variables that point the SDK at another environment (staging, dev).
+BASE_URL_ENV = "GETAI_BASE_URL"
+MCP_BASE_URL_ENV = "GETAI_MCP_BASE_URL"
+PROOF_API_ENV = "GETAI_PROOF_API"
+
+
+def env_url(name: str, default: str) -> str:
+    """The URL in the environment variable ``name`` if it is set and not empty, else ``default``."""
+    return os.environ.get(name) or default
+
+
 DEFAULT_TIMEOUT = 30.0
 DEFAULT_MAX_RETRIES = 2
 
@@ -257,7 +269,9 @@ class _HttpCore:
 
     @staticmethod
     def _transport_error(method: str, url: str, err: httpx.TransportError) -> TransportError:
-        return TransportError(f"{method} {url} failed: {type(err).__name__}: {err}")
+        # Only the kind of failure: the text of a transport error can quote the request,
+        # headers included, and the API key is one of them.
+        return TransportError(f"{method} {url} failed: {type(err).__name__}")
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(base_url={self._base_url!r}, auth={self._auth!r})"

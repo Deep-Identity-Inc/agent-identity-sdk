@@ -6,7 +6,13 @@ import argparse
 from datetime import datetime
 
 from ..._errors import GetaiError
-from ...internal._http import DEFAULT_BASE_URL, DEFAULT_MCP_BASE_URL
+from ...internal._http import (
+    BASE_URL_ENV,
+    DEFAULT_BASE_URL,
+    DEFAULT_MCP_BASE_URL,
+    MCP_BASE_URL_ENV,
+    env_url,
+)
 from .._async import run_async
 from ..auth import login as auth_login
 
@@ -18,14 +24,17 @@ def register(subparsers: argparse._SubParsersAction) -> None:
 
     login_parser.add_argument(
         "--base-url",
-        default=DEFAULT_BASE_URL,
-        help="API base url to log in against (default: %(default)s)",
+        default=env_url(BASE_URL_ENV, DEFAULT_BASE_URL),
+        help="API base url to log in against (default: $GETAI_BASE_URL or %(default)s)",
     )
 
     login_parser.add_argument(
         "--oauth-url",
-        default=DEFAULT_MCP_BASE_URL,
-        help="OAuth server (the MCP gateway) to sign in at (default: %(default)s)",
+        default=env_url(MCP_BASE_URL_ENV, DEFAULT_MCP_BASE_URL),
+        help=(
+            "OAuth server (the MCP gateway) to sign in at "
+            "(default: $GETAI_MCP_BASE_URL or %(default)s)"
+        ),
     )
 
     login_parser.set_defaults(handler=run_login)

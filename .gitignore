@@ -17,3 +17,8 @@ docs/oauth-requirements.md
 
 # Private keys
 *.pem
+
+# Coverage
+.coverage
+.coverage.*
+htmlcov/

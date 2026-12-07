@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import os
+import tempfile
 from pathlib import Path
 from typing import Any, Literal
 
@@ -124,24 +126,49 @@ class AgentKey:
         ``overwrite=True``: replacing a private key that was never backed up locks the AI
         agent out.
         """
-        flags = os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if overwrite else os.O_EXCL)
+        pem = self.to_pem()
+        target = os.fspath(path)
 
         try:
-            descriptor = os.open(path, flags, 0o600)
+            if overwrite:
+                self._replace_file(target, pem)
+            else:
+                descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+
+                with os.fdopen(descriptor, "w", encoding="ascii") as handle:
+                    handle.write(pem)
         except FileExistsError:
             raise InvalidInputError(
-                f"{os.fspath(path)} already exists. Pick another path.", field="out"
+                f"{target} already exists. Pick another path.", field="out"
             ) from None
         except OSError as err:
             raise InvalidInputError(
-                f"Can't write the key file {os.fspath(path)}: {err.strerror}", field="out"
+                f"Can't write the key file {target}: {err.strerror}", field="out"
             ) from None
 
-        with os.fdopen(descriptor, "w", encoding="ascii") as handle:
-            handle.write(self.to_pem())
+    @staticmethod
+    def _replace_file(target: str, pem: str) -> None:
+        """
+        Replace ``target`` atomically: the new key goes to a 0600 temp file in the same
+        directory and is renamed over the old one, so a crash leaves either the old complete
+        key or the new complete key, and the new file never has a looser mode than 0600.
+        """
+        descriptor, temp_path = tempfile.mkstemp(
+            prefix=".getai-key-", dir=os.path.dirname(os.path.abspath(target))
+        )
 
-        # Mode is only applied on creation; tighten a file that was overwritten.
-        os.chmod(path, 0o600)
+        try:
+            with os.fdopen(descriptor, "w", encoding="ascii") as handle:
+                handle.write(pem)
+                handle.flush()
+                os.fsync(handle.fileno())
+
+            os.replace(temp_path, target)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(temp_path)
+
+            raise
 
     #
     # Signing

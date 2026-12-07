@@ -12,7 +12,7 @@ import os
 from dataclasses import dataclass
 
 from .._errors import GetaiError
-from ._http import DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT
+from ._http import BASE_URL_ENV, DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT, env_url
 
 
 @dataclass(frozen=True)
@@ -40,9 +40,9 @@ def resolve_settings(
     timeout: float | None = None,
     max_retries: int | None = None,
 ) -> ClientSettings:
-    """Fill every setting the caller left as ``None`` with its default."""
+    """Fill every setting the caller left as ``None``: ``GETAI_BASE_URL`` or the default."""
     return ClientSettings(
-        base_url=base_url if base_url is not None else DEFAULT_BASE_URL,
+        base_url=base_url if base_url is not None else env_url(BASE_URL_ENV, DEFAULT_BASE_URL),
         timeout=timeout if timeout is not None else DEFAULT_TIMEOUT,
         max_retries=max_retries if max_retries is not None else DEFAULT_MAX_RETRIES,
     )

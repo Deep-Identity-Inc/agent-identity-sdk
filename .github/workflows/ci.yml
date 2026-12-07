@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [master]
@@ -15,6 +18,28 @@ jobs:
       - run: uv sync --python 3.12
       - run: uv run --no-sync ruff format --check src tests
       - run: uv run --no-sync ruff check src tests
+
+  # Pyright over the package and its tests, with every extra installed so the mcp code is checked.
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --python 3.12 --extra mcp
+      - run: uvx pyright@1.1.414 --pythonpath .venv/bin/python
+
+  # Coverage on one job with every extra installed (the matrix jobs skip tests that need a
+  # different extra). The floor is `fail_under` in pyproject.toml.
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --python 3.12 --extra mcp
+      - run: uv pip install "mcp>=2,<3"
+      - run: uv run --no-sync pytest --cov --cov-report=term-missing -o log_cli=false
+        env:
+          GETAI_MCP_VARIANT: "2"
 
   # The SDK has to work in three installs: without the mcp extra, with mcp 1.x (httpx) and with
   # mcp 2.x (httpx2), on every supported Python.
@@ -52,5 +77,5 @@ jobs:
           uv sync --python ${{ matrix.python-version }} --extra mcp
           uv pip install "mcp>=2,<3"
 
-      # Only the offline file: the other tests call the live API.
-      - run: uv run --no-sync pytest tests/test_mcp_extra.py tests/test_attestation.py
+      # Every test is offline (the HTTP calls are mocked), so the whole suite runs.
+      - run: uv run --no-sync pytest
