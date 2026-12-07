@@ -1,7 +1,7 @@
 # deepidv Agent Identity SDK for Python
 
 [![CI](https://github.com/Deep-Identity-Inc/agent-identity-sdk/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Deep-Identity-Inc/agent-identity-sdk/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/LICENSE)
 
 The Python SDK and `getai` command line tool for [getai.id](https://getai.id), deepidv's identity layer for AI agents.
 
@@ -14,7 +14,7 @@ The Python SDK and `getai` command line tool for [getai.id](https://getai.id), d
 | Import name  | `getai_sdk`                          |
 | Command      | `getai`                              |
 | Python       | 3.10 to 3.13                         |
-| License      | [MIT](LICENSE)                       |
+| License      | [MIT](https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/LICENSE)                       |
 
 ## What it is for
 
@@ -264,7 +264,7 @@ Messages never contain headers or request bodies, so credentials can't leak thro
   - The query string is not part of what is signed, so a query is not protected against tampering. Don't carry authority in a query string on endpoints that rely on attestation.
   - Attestations are valid for 60 seconds by default (`max_age`), and each carries a single-use id. The verifier remembers nothing, so pass `seen=` to refuse a replay inside that window, and keep the ids in a store shared by all your servers.
 - **Tokens never travel.** The access token is only sent to the AI agent endpoint, and `attestation_auth()` never carries it.
-- **Report a vulnerability** privately: see [SECURITY.md](SECURITY.md).
+- **Report a vulnerability** privately: see [SECURITY.md](https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/SECURITY.md).
 
 ## CLI
 
@@ -319,7 +319,7 @@ uv sync --all-extras      # includes the mcp extra and the test tools
 uv run pytest             # the offline test suite
 ```
 
-To use your checkout from another project: `uv add --editable /path/to/agent-identity-sdk`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development setup.
+To use your checkout from another project: `uv add --editable /path/to/agent-identity-sdk`. See [CONTRIBUTING.md](https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/CONTRIBUTING.md) for the full development setup.
 
 ## Compatibility
 
@@ -334,7 +334,7 @@ Starting a verification from the CLI (`getai verify`) and keychain storage for t
 ## Links
 
 - [getai.id](https://getai.id)
-- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
+- [Changelog](https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/CHANGELOG.md) · [Contributing](https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/CONTRIBUTING.md) · [Security policy](https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/SECURITY.md)
 - [Report an issue](https://github.com/Deep-Identity-Inc/agent-identity-sdk/issues)
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/LICENSE).

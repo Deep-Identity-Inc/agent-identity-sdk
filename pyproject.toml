@@ -1,6 +1,6 @@
 [project]
 name = "getai-sdk"
-version = "0.1.0"
+version = "1.0.0"
 description = "deepidv getai.id agent identity sdk"
 readme = "README.md"
 license = "MIT"
@@ -33,6 +33,7 @@ dependencies = ["anyio>=4.9", "cryptography>=42.0", "filelock>=3.15", "httpx>=0.
 Homepage = "https://getai.id"
 Repository = "https://github.com/Deep-Identity-Inc/agent-identity-sdk"
 Issues = "https://github.com/Deep-Identity-Inc/agent-identity-sdk/issues"
+Changelog = "https://github.com/Deep-Identity-Inc/agent-identity-sdk/blob/master/CHANGELOG.md"
 
 #
 # Optional dependencies for clients that require MCP usage. Must
